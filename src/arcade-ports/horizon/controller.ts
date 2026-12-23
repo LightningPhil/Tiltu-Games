@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { AudioEngine } from './audio.ts';
 import { MUSIC_TRACKS, isMusicTrack } from './soundtrack.ts';
 import { FLIGHT, DIFFICULTIES, clamp, pilotAxis, flightVelocity, advanceSpeed, interceptTime, segmentBoxFraction } from './flight.ts';
-import { rotateBody, readAttitude, autoBankAngle, recoverBody, liftAndGravity, chaseCounterBank } from './flight-body.ts';
+import { rotateBody, readAttitude, autoBankAngle, strafeBankAngle, recoverBody, liftAndGravity, chaseCounterBank } from './flight-body.ts';
 import { SECTORS, ENEMIES, ENERGY, createRun, tickRun, damageRun, killReward, gateReward, nearMissReward, rankRun,
     tickEnergy, usePulse, crossesGate, randomSource, parseSettings, parseScores, sentinelCruise, dodgeReward, CRASH_DURATION, type Score } from './game.ts';
 import { attackPlan, closestApproach, patrolPlan, cannonStep } from './combat.ts';
@@ -58,6 +58,7 @@ let measuredTime = 0, measuredFrames = 0, renderTime = 0;
 let currentInput: FlightInput = { pitch: 0, yaw: 0, roll: 0, brake: false, boost: false, fire: false, pulse: false, level: false, mouseX: 0, mouseY: 0 };
 let leveling = false, dodgeCooldown = 0, damageDirectionTime = 0, threatToneCooldown = 0;
 let manualBanking = false, recoveryHeading = 0;
+let steering = new THREE.Quaternion(), strafeBank = 0;
 let flightAttitude = { pitch: 0, bank: 0, heading: 0 };
 let selectedSeed = parseRoute(new URLSearchParams(location.search).get('route') || '') ?? crypto.getRandomValues(new Uint32Array(1))[0];
 let pad: Gamepad | null = null;
@@ -368,6 +369,7 @@ function startGame(seed?: number) {
     player.add(camera); applyView(); camera.fov = 74; camera.up.set(0, 1, 0);
     crashAge = 0; crashReason = 'AIRFRAME DESTROYED'; el('crash-animation').hidden = true;
     player.position.set(0, 115, 0); player.quaternion.identity(); cockpit.rotation.set(0, 0, 0);
+    steering.identity(); strafeBank = 0;
     manualBanking = false; flightAttitude = { pitch: 0, bank: 0, heading: 0 };
     speed = pitchRate = yawRate = rollRate = shotCooldown = hitTime = killTime = blockedTime = flashTime = pulseFlash = nearMissCooldown = 0;
     driveSpeed = 0; velocity.set(0, 0, 0); throttleSetting = run.mode === 'cruise' ? settings.cruiseSpeed : DIFFICULTIES[run.difficulty].speed;
@@ -383,9 +385,9 @@ function startGame(seed?: number) {
     el('save-score').textContent = 'SAVE CALLSIGN';
     if (run.mode !== 'cruise') { spawnEnemy(0, 420, 0, true); spawnEnemy(0, 650, 28, true); spawnEnemy(0, 850, -35, true); }
     const intro = settings.controls === 'touch' || coarsePointer.matches || window.innerWidth <= 700 ? 'Drag to steer · hold FIRE · tap LEVEL to recover'
-        : settings.controls === 'mouse' ? 'Mouse / WASD to steer · Click to fire · H controls · Esc pause'
+        : settings.controls === 'mouse' ? 'Mouse or arrows aim · A/D strafe · W/S speed · H controls'
         : settings.controls === 'gamepad' ? 'Left stick steers · RT fires · LT brakes · RB boosts'
-        : 'WASD or arrows steer · Space fires · H controls';
+        : 'Arrows aim · A/D strafe · W/S speed · Space fires · H controls';
     showMessage(run.mode === 'cruise' ? 'SUNSET CRUISE' : run.mode === 'practice' ? 'FLIGHT SCHOOL' : run.mode === 'endless' ? 'ENDLESS HUNT' : 'NEON MILE', run.mode === 'cruise' ? 'Follow your own line · V changes view · R levels your wings' : intro, 4.5, 2);
     updateHud(); applyAudio(); controls.capture(true); lastFrame = performance.now();
 }
@@ -688,7 +690,7 @@ function updateFlight(dt: number, input: FlightInput) {
     if (boostActive && !wasBoosting) { if (settings.sound) AudioEngine.ignite(); showMessage('AFTERBURNER IGNITED', 'Forward thrust engaged · release SHIFT / BOOST to recharge', 1.3); }
     if (input.pulse) activatePulse();
     if (input.level) {
-        leveling = true; recoveryHeading = readAttitude(player.quaternion, flightAttitude).heading;
+        leveling = true; recoveryHeading = readAttitude(steering, flightAttitude).heading;
         if (Math.abs(input.pitch) <= 0.02 && Math.abs(input.roll) <= 0.02 && Math.abs(input.mouseY) <= 0.02) {
             pitchRate = rollRate = 0;
             if (Math.abs(input.yaw) <= 0.02 && Math.abs(input.mouseX) <= 0.02) yawRate = 0;
@@ -704,22 +706,28 @@ function updateFlight(dt: number, input: FlightInput) {
     const pitchAngle = pitch.angle - input.mouseY * FLIGHT.mouseRadiansPerPixel * turnScale * (settings.invertY ? -1 : 1);
     const yawAngle = yaw.angle - input.mouseX * FLIGHT.mouseRadiansPerPixel * turnScale;
     flightDelta.yaw = yawAngle; flightDelta.pitch = pitchAngle;
-    const assistedRoll = settings.stabilized && !manualBanking && !leveling ? autoBankAngle(readAttitude(player.quaternion, flightAttitude), yawAngle / dt, dt) : 0;
-    player.quaternion.copy(rotateBody(player.quaternion, pitchAngle, yawAngle, roll.angle + assistedRoll));
+    const assistedRoll = settings.stabilized && !manualBanking && !leveling ? autoBankAngle(readAttitude(steering, flightAttitude), yawAngle / dt, dt) : 0;
+    steering = rotateBody(steering, pitchAngle, yawAngle, roll.angle + assistedRoll);
     if (leveling) {
-        if (Math.abs(yawAngle) > 1e-8) recoveryHeading = readAttitude(player.quaternion, flightAttitude).heading;
-        const recovery = recoverBody(player.quaternion, recoveryHeading, dt);
-        pitchRate = rollRate = 0; player.quaternion.copy(recovery.orientation);
+        if (Math.abs(yawAngle) > 1e-8) recoveryHeading = readAttitude(steering, flightAttitude).heading;
+        const recovery = recoverBody(steering, recoveryHeading, dt);
+        pitchRate = rollRate = 0; steering = recovery.orientation;
         if (recovery.complete) { leveling = false; manualBanking = false; }
     }
+    // Apply the temporary lean to the airframe and cockpit only. Banking the
+    // thrusters as well would push the ship down and tilt the next aiming input.
+    const strafe = input.brake || input.drift ? 0 : input.strafeX || 0;
+    strafeBank = strafeBankAngle(strafeBank, strafe, dt, settings.reducedMotion);
+    player.quaternion.copy(steering);
+    player.rotateZ(strafeBank);
     const targetSpeed = input.brake ? 0 : boostActive ? 225 : throttleSetting;
     driveSpeed = advanceSpeed(driveSpeed, targetSpeed, dt).speed;
-    const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(player.quaternion);
+    const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(steering);
     const desired = direction.clone().multiplyScalar(driveSpeed);
-    desired.add(new THREE.Vector3((input.strafeX || 0) * 48, (input.strafeY || 0) * 40, 0).applyQuaternion(player.quaternion));
+    desired.add(new THREE.Vector3(strafe * 48, (input.strafeY || 0) * 40, 0).applyQuaternion(steering));
     if (desired.length() > 225) desired.setLength(225);
     if (input.drift && boostActive) { velocity.addScaledVector(direction, 90 * dt); if (velocity.length() > 225) velocity.setLength(225); }
-    const forces = liftAndGravity(player.quaternion, velocity.dot(direction), settings.stabilized, Boolean(input.drift));
+    const forces = liftAndGravity(steering, velocity.dot(direction), settings.stabilized, Boolean(input.drift));
     const movement = flightVelocity(velocity, desired, dt, input.brake, Boolean(input.drift), forces);
     const previous = player.position.clone(); velocity.set(movement.velocity.x, movement.velocity.y, movement.velocity.z);
     player.position.add(new THREE.Vector3(movement.displacement.x, movement.displacement.y, movement.displacement.z)); speed = velocity.length();
@@ -1084,7 +1092,7 @@ function updateHud() {
         el('boss-panel').classList.toggle('exposed', boss.userData.exposed);
     }
     el('flight-mode').textContent = currentInput.drift ? 'DRIFT · RELEASE ALT / LB TO RECOUPLE' : leveling ? 'RECOVERING LEVEL FLIGHT' : currentInput.brake ? 'RETRO THRUST / BRAKE' : boostActive ? 'AFTERBURNER' : settings.controls === 'mouse' && document.pointerLockElement !== renderer.domElement
-        ? controls.captureDenied ? 'WASD OR DRAG TO AIM + FIRE' : 'CLICK VIEW FOR MOUSE AIM' : run.mode === 'cruise' ? 'SUNSET CRUISE' : controls.controller ? 'GAMEPAD LINKED' : settings.stabilized ? 'ASSISTED FLIGHT' : 'MANUAL FLIGHT';
+        ? controls.captureDenied ? 'ARROWS AIM · DRAG TO AIM + FIRE' : 'CLICK VIEW FOR MOUSE AIM' : run.mode === 'cruise' ? 'SUNSET CRUISE' : controls.controller ? 'GAMEPAD LINKED' : settings.stabilized ? 'ASSISTED FLIGHT' : 'MANUAL FLIGHT';
     let warning = '';
     if (player.position.y < 32) warning = 'LOW ALTITUDE · PULL UP';
     else if (player.position.y > 350) warning = 'FLIGHT CEILING · DESCEND';

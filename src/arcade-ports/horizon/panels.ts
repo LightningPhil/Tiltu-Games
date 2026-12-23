@@ -7,10 +7,10 @@ type Binding = [action: string, ...keys: string[]];
 
 export function flightGuide(style: Controls) {
   const notes = {
-    mouse: 'Move to aim. Stop to hold your heading. Esc pauses and frees the mouse. WASD and arrows always steer.',
-    keyboard: 'Tap to aim, hold to turn. The arrow keys also steer. Use the wheel or − / + to set your cruising speed.',
+    mouse: 'Aim with the mouse or arrows. A/D slides and banks the ship. Release to level out. Esc frees the mouse and pauses.',
+    keyboard: 'Left hand on WASD, right hand on the arrows. Strafe to lean and slide without turning. Release to level out.',
     touch: 'Drag the right stick to steer. Release to fly straight. Use your left thumb to fire. Tap LEVEL to recover after a steep turn.',
-    gamepad: 'Connect a standard gamepad and press a button. Move the left stick gently to aim. WASD and arrow keys also steer.',
+    gamepad: 'Connect a standard gamepad and press a button. Move the left stick gently to aim. Arrow keys also steer.',
   };
   const touch = style === 'touch', pad = style === 'gamepad', mouse = style === 'mouse';
   const steering: Binding[] = touch ? [
@@ -18,8 +18,8 @@ export function flightGuide(style: Controls) {
   ] : pad ? [
     ['Pitch and turn', 'Left stick'], ['Roll / throttle', 'Right stick'], ['Level wings', 'X'], ['Brake to aim', 'LT'], ['Afterburner', 'RB'], ['Drift', 'LB'],
   ] : [
-    ['Pitch up / down', 'W', 'S'], ['Yaw left / right', 'A', 'D'], ['Roll left / right', 'Q', 'E'],
-    ['Level wings', ...(mouse ? ['Middle', 'R'] : ['R'])], ['Throttle', '−', '+'], ['Brake to aim', 'X'], ['Afterburner', 'Shift'],
+    ['Faster / slower', 'W', 'S'], ['Strafe left / right', 'A', 'D'], ['Pitch up / down', '↑', '↓'], ['Yaw left / right', '←', '→'],
+    ['Roll left / right', 'Q', 'E'], ['Brake to aim', 'X'], ['Afterburner', 'Shift'],
   ];
   const actions: Binding[] = touch ? [
     ['Tap or hold', 'FIRE'], ['Clear threats', 'EMP'], ['Instruments', 'HUD'], ['Pause', 'Ⅱ'],
@@ -27,13 +27,13 @@ export function flightGuide(style: Controls) {
     ['Fire', 'RT'], ['EMP pulse', 'B'], ['Change view', 'Y'], ['Pause', 'Start'],
   ] : [
     ['Fire', ...(mouse ? ['Click', 'Space'] : ['Space'])], ['EMP pulse', ...(mouse ? ['Right click', 'F'] : ['F'])],
-    ['Slide left / right', 'Z', 'C'], ['Rise / descend', 'T', 'G'], ['Drift', 'Alt'], ['Change view', 'V'], ['Pause', 'P'],
+    ['Level wings', ...(mouse ? ['Middle', 'R'] : ['R'])], ['Rise / descend', 'T', 'G'], ['Drift', 'Alt'], ['Change view', 'V'], ['Pause', 'P'],
   ];
   const group = (title: string, rows: Binding[]) =>
     `<section><h3>${title}</h3><dl>${rows.map(([label,...keys]) =>
       `<div><dt>${label}</dt><dd>${keys.map(key => `<kbd>${key}</kbd>`).join('')}</dd></div>`
     ).join('')}</dl></section>`;
-  const tip = touch || pad ? '' : 'H controls · M sound · Enter full screen · Wheel adjusts throttle';
+  const tip = touch || pad ? '' : 'H controls · M sound · Enter full screen · Wheel or − / + adjusts throttle';
   return {
     note: notes[style],
     html: `<p>${notes[style]}</p><div class="pilot-bindings">${group('Flight',steering)}${group('Combat & systems',actions)}</div>${tip ? `<small>${tip}</small>` : ''}`,

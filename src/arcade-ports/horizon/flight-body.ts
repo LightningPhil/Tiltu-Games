@@ -32,6 +32,14 @@ export function autoBankAngle(attitude: Attitude, yawRate: number, dt: number) {
     return clamp((target - attitude.bank) * (1 - Math.exp(-4 * dt)), -1.2 * dt, 1.2 * dt);
 }
 
+// Roll about the nose independently of the pilot's pitch, yaw and deliberate bank.
+// Positive strafe is right, while positive roll lowers the left wing.
+export function strafeBankAngle(bank: number, strafe: number, dt: number, reducedMotion: boolean) {
+    const target = -strafe * (reducedMotion ? 6 : 18) * Math.PI / 180;
+    const next = target + (bank - target) * Math.exp(-(strafe ? 9 : 12) * dt);
+    return Math.abs(next - target) < .0005 ? target : next;
+}
+
 export function recoverBody(orientation: any, heading: number, dt: number) {
     const target = new THREE.Quaternion().setFromAxisAngle(Y, heading);
     const result = orientation.clone().slerp(target, 1 - Math.exp(-5.5 * dt)).normalize();

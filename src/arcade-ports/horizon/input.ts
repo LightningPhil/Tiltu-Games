@@ -158,8 +158,8 @@ export class Input {
         this.padThrottle = direction;
         const mousePart = 1 - Math.exp(-52 * dt), mouseX = this.mouseX * mousePart, mouseY = this.mouseY * mousePart;
         this.mouseX -= mouseX; this.mouseY -= mouseY;
-        const pitch = Number(down('KeyW', 'ArrowUp')) - Number(down('KeyS', 'ArrowDown')) - shapeAxis(pad?.axes[1] || 0) - this.touch.y;
-        const yaw = Number(down('KeyA', 'ArrowLeft')) - Number(down('KeyD', 'ArrowRight')) - shapeAxis(pad?.axes[0] || 0) - this.touch.x;
+        const pitch = Number(down('ArrowUp')) - Number(down('ArrowDown')) - shapeAxis(pad?.axes[1] || 0) - this.touch.y;
+        const yaw = Number(down('ArrowLeft')) - Number(down('ArrowRight')) - shapeAxis(pad?.axes[0] || 0) - this.touch.x;
         const fire = this.firePressed || down('Space') || this.pointerFire || this.touch.fire || button(7) || button(0);
         this.firePressed = false;
         return { pitch: clamp(pitch, -1, 1), yaw: clamp(yaw, -1, 1),
@@ -167,8 +167,8 @@ export class Input {
             fire,
             brake: down('KeyX', 'ControlLeft', 'ControlRight') || this.touch.brake || button(6),
             boost: down('ShiftLeft', 'ShiftRight') || this.touch.boost || button(5), pulse, level, mouseX, mouseY, view, throttle,
-            throttleAxis: -shapeAxis(pad?.axes[3] || 0),
-            strafeX: Number(down('KeyC')) - Number(down('KeyZ')),
+            throttleAxis: clamp(Number(down('KeyW')) - Number(down('KeyS')) - shapeAxis(pad?.axes[3] || 0), -1, 1),
+            strafeX: Number(down('KeyD', 'KeyC')) - Number(down('KeyA', 'KeyZ')),
             strafeY: Number(down('KeyT')) - Number(down('KeyG')), drift: down('AltLeft', 'AltRight') || button(4) };
     }
     bindTouch() {

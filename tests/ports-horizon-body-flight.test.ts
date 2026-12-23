@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { rotateBody, readAttitude, autoBankAngle, recoverBody, liftAndGravity, chaseCounterBank, GRAVITY } from '../src/arcade-ports/horizon/flight-body.ts';
+import { rotateBody, readAttitude, autoBankAngle, strafeBankAngle, recoverBody, liftAndGravity, chaseCounterBank, GRAVITY } from '../src/arcade-ports/horizon/flight-body.ts';
 import { flightVelocity } from '../src/arcade-ports/horizon/flight.ts';
 
 const forward = q => new THREE.Vector3(0, 0, -1).applyQuaternion(q);
@@ -14,6 +14,27 @@ test('positive roll lowers the left wing; automatic bank agrees with left and ri
     assert.ok(autoBankAngle(readAttitude(level), .9, .1) > 0);
     assert.ok(autoBankAngle(readAttitude(level), -.9, .1) < 0);
     near(readAttitude(left).bank, .4); near(readAttitude(right).bank, -.4);
+});
+
+test('strafe bank is symmetric, frame independent and settles back to the chosen roll', () => {
+    const steering = rotateBody(new THREE.Quaternion(), .25, -.6, .15);
+    for (const hz of [30, 60, 120, 144]) {
+        let bank = 0;
+        for (let i = 0; i < hz / 2; i++) bank = strafeBankAngle(bank, 1, 1/hz, false);
+        near(bank, strafeBankAngle(0, 1, .5, false));
+        near(bank, -strafeBankAngle(0, -1, .5, false));
+        assert.ok(bank < -.3 && bank > -.32);
+        assert.ok(Math.abs(strafeBankAngle(0, 1, .5, true)) < .11);
+        const ship = new THREE.Group();
+        for (let i = 0; i < hz; i++) {
+            ship.quaternion.copy(steering);
+            ship.rotateZ(bank);
+            near(forward(ship.quaternion).distanceTo(forward(steering)), 0);
+            bank = strafeBankAngle(bank, 0, 1/hz, false);
+        }
+        assert.equal(Math.abs(bank), 0);
+        near(readAttitude(ship.quaternion).bank, readAttitude(steering).bank);
+    }
 });
 
 test('at a 90 degree bank, pitch turns toward the craft canopy rather than city up', () => {

@@ -59,25 +59,28 @@ async function withDom(action: (env: any) => void | Promise<void>) {
     }
 }
 
-test('WASD always steers like the arrows without changing speed or strafing', async () => {
+test('WASD controls speed and strafe independently of arrow-key aim in every mode', async () => {
     await withDom(({ input, settings, document }) => {
         for (const style of ['mouse','keyboard','touch','gamepad']) {
             settings.controls = style;
-            for (const [key, arrow, pitch, yaw] of [
-                ['KeyW','ArrowUp',1,0], ['KeyA','ArrowLeft',0,1],
-                ['KeyS','ArrowDown',-1,0], ['KeyD','ArrowRight',0,-1],
+            for (const [keys, expected] of [
+                [['KeyW','KeyD'], [0,0,1,1]],
+                [['KeyS','KeyA'], [0,0,-1,-1]],
+                [['KeyW','KeyA','ArrowUp','ArrowRight'], [1,-1,1,-1]],
+                [['KeyS','KeyD','ArrowDown','ArrowLeft'], [-1,1,-1,1]],
+                [['KeyW','KeyS','KeyA','KeyD'], [0,0,0,0]],
+                [['KeyZ','KeyA'], [0,0,0,-1]],
+                [['KeyC','KeyA'], [0,0,0,0]],
             ]) {
-                for (const code of [key, arrow]) {
-                    send(document,'keydown',{code});
-                    const sample = input.sample(.01, null);
-                    assert.deepEqual([sample.pitch,sample.yaw,Math.abs(sample.throttleAxis),sample.strafeX], [pitch,yaw,0,0]);
-                    send(document,'keyup',{code});
-                }
+                for (const code of keys) send(document,'keydown',{code});
+                const sample = input.sample(.01, null);
+                assert.deepEqual([sample.pitch,sample.yaw,sample.throttleAxis,sample.strafeX], expected);
+                for (const code of keys) send(document,'keyup',{code});
             }
         }
-        for (const code of ['KeyX','KeyW','ArrowDown','KeyD','KeyZ']) send(document,'keydown',{code});
+        for (const code of ['KeyX','ArrowDown','KeyZ']) send(document,'keydown',{code});
         const held = input.sample(.01,null);
-        assert.equal(held.brake,true); assert.equal(held.pitch,0); assert.equal(held.yaw,-1); assert.equal(held.strafeX,-1);
+        assert.equal(held.brake,true); assert.equal(held.pitch,-1); assert.equal(held.yaw,0); assert.equal(held.strafeX,-1);
     });
 });
 

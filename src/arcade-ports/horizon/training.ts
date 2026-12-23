@@ -3,8 +3,8 @@ import {document,window,localStorage,requestAnimationFrame,cancelAnimationFrame,
 import type { Run } from './game.ts';
 
 export const LESSONS = [
-    { title: 'SMALL CORRECTIONS', detail: 'Nudge left, then right. Tap A / D, use the left stick, or move the mouse.', goal: 'Turn a little in both directions' },
-    { title: 'FIND THE HORIZON', detail: 'Nudge the nose up, then down. W / S, arrows, stick, or mouse all work.', goal: 'Pitch up, then down' },
+    { title: 'SMALL CORRECTIONS', detail: 'Nudge left, then right. Tap ← / →, use the stick, or move the mouse.', goal: 'Turn a little in both directions' },
+    { title: 'FIND THE HORIZON', detail: 'Nudge the nose up, then down. Use ↑ / ↓, the stick, or the mouse.', goal: 'Pitch up, then down' },
     { title: 'LEVEL THE WINGS', detail: 'Press R, gamepad X, middle mouse, or LEVEL. Recover pitch and bank while keeping your heading. Pitch or bank input overrides recovery.', goal: 'Use level recovery and let the wings settle' },
     { title: 'SLOW THE HUNT', detail: 'Hold X, LT, or BRAKE. Braking also makes steering more precise.', goal: 'Brake below 200 km/h for a moment' },
     { title: 'LINE UP THE SHOT', detail: 'Aim at the white lead diamond. Hold Space, left mouse, RT, or FIRE to clear two scouts.', goal: 'Destroy two targets' },

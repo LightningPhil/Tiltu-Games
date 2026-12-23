@@ -72,7 +72,7 @@ class LibraryView {
  clearSearch(){if(this.state.query){this.state.query='';this.state.page=0;}}
  private fit(){
   const {width,height}=this.results.getBoundingClientRect();if(!width||!height)return;
-  const columns=width>=920?4:width>=610?3:2,minimum=matchMedia('(max-height:500px) and (min-width:601px)').matches?104:width<610?138:168,rows=Math.max(1,Math.min(4,Math.floor((height+8)/(minimum+8))));
+  const columns=width>=920?4:width>=610?3:2,minimum=matchMedia('(max-height:500px) and (min-width:560px)').matches?104:width<610?138:168,rows=Math.max(1,Math.min(4,Math.floor((height+8)/(minimum+8))));
   if(columns===this.columns&&rows===this.rows&&this.capacity===columns*rows)return;
   const first=this.state.page*this.capacity;this.columns=columns;this.rows=rows;this.capacity=columns*rows;this.state.capacity=this.capacity;this.state.page=Math.floor(first/this.capacity);
   this.results.style.setProperty('--library-columns',String(columns));this.results.style.setProperty('--library-rows',String(rows));this.refresh();

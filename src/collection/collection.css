@@ -172,7 +172,7 @@
 .snake-controls .snake-dpad{grid-template-columns:repeat(3,50px);grid-template-rows:repeat(2,46px);gap:5px}
 .snake-controls .snake-dpad .button{min-height:46px;touch-action:none}
 .snake-run-actions>.button{min-height:40px;padding:7px 12px;font-size:11px}
-@media(max-height:520px) and (min-width:601px){.snake-run-actions{display:flex;min-width:0}.snake-page .snake-controls{flex-wrap:nowrap}}
+@media(max-height:520px) and (min-width:560px){.snake-run-actions{display:flex;min-width:0}.snake-page .snake-controls{flex-wrap:nowrap}}
 .patience-collection-picker { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 0 14px; }
 .patience-collection-picker .eyebrow { font-size:9px; }
 .patience-collection-picker>div { display:flex; gap:6px; }
@@ -304,6 +304,11 @@
 .snake-page .snake-stage { width:min(100cqw,calc(100cqh * 1.2)); height:min(100cqh,calc(100cqw / 1.2)); max-width:none; max-height:none; margin:0; }
 .snake-page #snake-canvas { width:100%; height:100%; max-height:none; }
 .snake-page .snake-controls { margin:0; gap:8px; }
+@media(min-width:960px) and (min-height:521px) and (min-aspect-ratio:4/3){
+ .snake-page .collection-arena{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr) auto;gap:12px}
+ .snake-page .snake-view{grid-column:1;grid-row:1/-1}
+ .snake-page .snake-controls{align-self:center}
+}
 .snake-page .status-card { margin:0; padding:8px 14px; }
 .snake-page .status-card h2 { font-size:13px; }
 .snake-page .status-card p { font-size:10px; }

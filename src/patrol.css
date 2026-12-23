@@ -111,14 +111,18 @@
  .patrol-page .patrol-abilities [data-action-arcade="boost"],.patrol-page .patrol-abilities [data-action-arcade="pulse"]{display:none}
  .patrol-page .patrol-powerup-strip{height:14px;min-height:14px;font-size:8px}
 }
-@media(max-height:500px) and (min-width:601px){
+@media(max-height:500px) and (min-width:560px){
  .patrol-page.action-page{gap:4px;padding-block:5px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto auto}
  .patrol-page>.action-heading{grid-column:2;grid-row:1}
  .patrol-page>.action-heading>div:first-child,.patrol-page>.action-heading>.action-mode-chip{display:none}
  .patrol-page>.patrol-hud{grid-column:1;grid-row:1;gap:10px}
  .patrol-page>.patrol-world{grid-column:1/-1;grid-row:2}
  .patrol-page>.patrol-touch-flight{grid-column:1/-1;grid-row:3}
- .patrol-page>.patrol-toolbar{grid-column:1/-1;grid-row:4}
+ .patrol-page>.patrol-toolbar{grid-column:1/-1;grid-row:4;grid-template-columns:auto minmax(0,1fr) auto;gap:5px}
+ .patrol-page .patrol-weapons{grid-column:2;grid-row:1}
+ .patrol-page .patrol-abilities{grid-column:3}
+ .patrol-page .patrol-toolbar button{min-width:0;min-height:36px;padding:4px 6px;font-size:10px;gap:3px}
+ .patrol-page .patrol-toolbar kbd{display:none}
  .patrol-page .patrol-vitals{gap:8px}
  .patrol-page .patrol-vital>div:first-child{flex-direction:column;align-items:flex-start;gap:0;margin-bottom:3px}
  .patrol-page .patrol-vital span{font-size:7px;white-space:nowrap}
@@ -141,4 +145,4 @@
 
 #app .patrol-page>.patrol-touch-flight{display:none;}
 @media(max-width:780px),(pointer:coarse){#app .patrol-page>.patrol-touch-flight{display:grid;min-height:0;padding:6px 8px;}}
-@media(min-width:601px) and (max-height:500px){#app .patrol-page>.patrol-touch-flight{display:grid;min-height:0;padding:2px 8px;}}
+@media(min-width:560px) and (max-height:500px){#app .patrol-page>.patrol-touch-flight{min-height:0;padding:2px 8px;}}

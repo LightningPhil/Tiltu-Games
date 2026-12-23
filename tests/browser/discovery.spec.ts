@@ -19,7 +19,7 @@ async function checkPages(page:Page,host:string){
  await library.locator('[data-library-page]').selectOption('0');await expect(library.getByRole('button',{name:'Previous games',exact:true})).toBeDisabled();
 }
 
-for(const viewport of [{width:320,height:640},{width:390,height:844},{width:844,height:390},{width:1280,height:800}])test(`all 54 games are reachable without scrolling at ${viewport.width} × ${viewport.height}`,async({page})=>{
+for(const viewport of [{width:320,height:640},{width:390,height:844},{width:568,height:320},{width:844,height:390},{width:1280,height:800}])test(`all 54 games are reachable without scrolling at ${viewport.width} × ${viewport.height}`,async({page})=>{
  test.setTimeout(120_000);await page.setViewportSize(viewport);await home(page);
  expect(await page.evaluate(()=>document.documentElement.scrollHeight)).toBeLessThanOrEqual(viewport.height+1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width+1);

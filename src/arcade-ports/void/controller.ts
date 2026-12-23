@@ -229,7 +229,7 @@ const Game = {
     },
     resize() {
         const width=window.innerWidth,height=window.innerHeight,oldWidth=WIDTH;
-        const side=false;
+        const side=!this.touchMode && width>=880 && height>=420 && width>=height*1.35;
         document.body.classList.toggle('touch-controls',this.touchMode);document.body.classList.toggle('compact-landscape',side);
         const hud=scope.rect(document.querySelector('.flight-hud')),footer=scope.rect(document.querySelector('.flight-bottom')); 
         const bounds=side?{left:(hud?.right||120)+8,right:(footer?.left||width-120)-8,top:8,bottom:height-8}:

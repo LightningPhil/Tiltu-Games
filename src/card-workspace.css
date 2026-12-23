@@ -94,8 +94,18 @@
 #app .game-workspace .poker-community .card-placeholder small{font-size:8px}
 #app .workspace-inputs .poker-decision-bar{margin:0;padding:7px;font-size:11px;line-height:1.4}
 #app[data-workspace=true] .game-workspace .workspace-patience-table{--card-gap:5px;--fan-step:clamp(18px,2.8dvh,25px);--collection-fan:23px;padding:10px 8px;overflow:auto;min-height:0;border-radius:10px}
-#app .workspace-surface.is-enlarged>.workspace-patience-table{width:max(100%,760px);height:auto;min-height:100%;overflow:visible}
+#app .game-workspace .workspace-surface.is-enlarged>.workspace-patience-table{--workspace-large-width:760px;height:auto;min-height:100%;overflow:visible}
 #app .game-workspace :is(.patience-top,.freecell-top,.spider-top){position:sticky;top:0;z-index:80;background:var(--felt);margin-bottom:14px;padding-bottom:6px}
+/* Card height follows column width. Leave room for two rows and the opening
+   fan, and let the foundations scroll away on short or magnified tables. */
+#app .game-workspace .workspace-surface:not(.is-enlarged)>.workspace-patience-table{
+  width:min(100%,max(460px,calc((100cqh - 172px) * 2.5 + 36px)));
+}
+#app .game-workspace .workspace-surface:not(.is-enlarged)>.spider-table{width:min(100%,max(540px,240cqh))}
+@container (max-height:480px){
+ #app .game-workspace :is(.patience-top,.freecell-top,.spider-top){position:relative;z-index:auto}
+}
+#app .is-enlarged :is(.patience-top,.freecell-top,.spider-top){position:relative;z-index:auto}
 #app .workspace-options .patience-collection-picker{margin:0;padding:0}
 #app .workspace-options .patience-collection-picker button{flex:1}
 #app[data-game=patience] .game-workspace .page-heading>div,#app .poker-page.game-workspace .page-heading>div{display:flex;align-items:baseline;gap:10px;min-width:0}
@@ -110,9 +120,11 @@
  #app .game-workspace .patience-board .card-corner{font-size:10px;gap:0;top:2px}
  #app .workspace-stats .table-bankroll select{font-size:16px;min-height:40px}
 }
-@media(max-height:500px) and (min-width:601px){
+@media(max-height:500px) and (min-width:560px){
  #app .workspace-inputs .workspace-hand{grid-template-columns:repeat(var(--hand-small-columns,7),minmax(0,1fr));gap:3px;padding:3px}
  #app .workspace-actions>.button{flex-basis:0;min-width:44px}
+ #app[data-game=gin] .workspace-actions{gap:4px}
+ #app[data-game=gin] .workspace-actions>.button{min-width:40px;padding-inline:2px;font-size:10px}
  #app .workspace-stats>.plus-table-scores{padding:3px 8px;min-height:40px}
  #app .workspace-stats .plus-table-scores span,#app .workspace-stats .plus-table-scores small{font-size:8px;line-height:1.1}
  #app .workspace-stats .plus-table-scores strong{font-size:14px;line-height:1.1}

@@ -31,6 +31,7 @@ export class Input {
     actionPointers = new Map<HTMLElement, Set<number>>();
     actionBindings: { action: string; pointers: Set<number> }[] = [];
     mouseStick = { x: 0, y: 0, active: false };
+    private approach: { x: number; y: number } | null = null;
     mouseRadius = 1;
     canvas: HTMLCanvasElement;
     settings: Settings;
@@ -58,14 +59,22 @@ export class Input {
                 const rect = canvas.getBoundingClientRect(), radius = Math.min(rect.width, rect.height) * .27;
                 this.mouseRadius = radius;
                 const x = event.clientX - rect.left - rect.width / 2, y = event.clientY - rect.top - rect.height / 2, limit = Math.max(1, Math.hypot(x, y) / radius);
-                if (!this.mouseStick.active && Math.hypot(x, y) > radius * .12) return;
+                if (!this.mouseStick.active) {
+                    // Trackpads can cross the centre between events. Only arm near
+                    // neutral so sweeping from a menu to a HUD button stays safe.
+                    const previous = this.approach;
+                    this.approach = { x, y };
+                    const dx = (previous?.x ?? x) - x, dy = (previous?.y ?? y) - y;
+                    const t = clamp(-(x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1);
+                    if (Math.hypot(x, y) > radius * .3 || Math.hypot(x + t * dx, y + t * dy) > radius * .12) return;
+                }
                 this.mouseStick = { x: x / limit, y: y / limit, active: true };
             }
             if (!this.active() || this.settings.controls !== 'mouse' || this.dragPointer !== event.pointerId || document.pointerLockElement === canvas) return;
             this.mouseX += event.clientX - this.dragX; this.mouseY += event.clientY - this.dragY;
             this.dragX = event.clientX; this.dragY = event.clientY;
         });
-        canvas.addEventListener('pointerleave', () => { this.mouseStick = { x: 0, y: 0, active: false }; });
+        canvas.addEventListener('pointerleave', () => this.resetMouseStick());
         // Mouse events also fire for a second held button; PointerDown alone does not.
         canvas.addEventListener('mousedown', event => {
             if (!this.active()) return;
@@ -102,10 +111,15 @@ export class Input {
         if (!this.active() || !CODES.has(event.code)) return;
         event.preventDefault();
         if (pressed) this.keys.add(event.code);
+        if (pressed && event.code.startsWith('Arrow')) this.resetMouseStick();
         if (event.code === 'KeyF' && pressed && !event.repeat) this.pulseQueued = true;
         if (event.code === 'KeyR' && pressed && !event.repeat) this.queueLevel();
     }
-    queueLevel() { this.levelQueued = true; this.mouseX = this.mouseY = 0; this.mouseStick = { x: 0, y: 0, active: false }; }
+    private resetMouseStick() {
+        this.approach = null;
+        this.mouseStick = { x: 0, y: 0, active: false };
+    }
+    queueLevel() { this.levelQueued = true; this.mouseX = this.mouseY = 0; this.resetMouseStick(); }
     capture(force = false) {
         if (force) this.captureDenied = false;
         if (this.captureDenied) return;
@@ -122,7 +136,7 @@ export class Input {
     clear() {
         this.endDrag();
         this.keys.clear(); this.pointerFire = this.pulseQueued = this.levelQueued = false; this.mouseX = this.mouseY = 0;
-        this.mouseStick = { x: 0, y: 0, active: false };
+        this.resetMouseStick();
         this.touch.x = this.touch.y = 0; this.touch.fire = this.touch.boost = this.touch.brake = false;
         this.stick?.reset();
         for (const [button, pointers] of this.actionPointers) {

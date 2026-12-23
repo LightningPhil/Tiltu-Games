@@ -384,7 +384,7 @@ function startGame(seed?: number) {
     if (run.mode !== 'cruise') { spawnEnemy(0, 420, 0, true); spawnEnemy(0, 650, 28, true); spawnEnemy(0, 850, -35, true); }
     const intro = settings.autoFire ? 'Auto cannons armed · line up the diamond · brake for precision'
         : settings.controls === 'touch' || coarsePointer.matches || window.innerWidth <= 700 ? 'Drag to steer · hold FIRE · tap LEVEL to recover'
-        : settings.controls === 'flightstick' ? 'Centre cursor to engage · move gently to turn · W/S throttle · Shift afterburner'
+        : settings.controls === 'flightstick' ? 'Mouse or arrows steer · W/S throttle · Space fires'
         : settings.controls === 'mouse' ? 'Move or drag to aim · Shift afterburner · R level' : controls.controller ? 'Left stick steers · RT fires · LT brakes · RB afterburner'
         : 'Tap to steer · Space fire · Ctrl precision · R level';
     showMessage(run.mode === 'cruise' ? 'SUNSET CRUISE' : run.mode === 'practice' ? 'FLIGHT SCHOOL' : run.mode === 'endless' ? 'ENDLESS HUNT' : 'NEON MILE', run.mode === 'cruise' ? 'Follow your own line · V changes view · R levels your wings' : intro, 4.5, 2);
@@ -1067,7 +1067,7 @@ function updateHud() {
         el('coach-step').textContent = complete ? 'WINGS EARNED' : `FLIGHT SCHOOL / ${lesson.step + 1} OF ${LESSONS.length}`;
         el('coach-title').textContent = complete ? 'YOU ARE CLEARED TO FLY' : current.title;
         el('coach-detail').textContent = complete ? 'Keep flying freely, or pause to finish. Select Sector intercept on the flight deck when you are ready.'
-            : settings.controls === 'flightstick' && lesson.step === 0 ? 'Centre the cursor to engage. Move it a little left, then right. Return it to the centre circle to hold your heading. Arrows or the left stick also steer.'
+            : settings.controls === 'flightstick' && lesson.step === 0 ? 'Centre the cursor, then move left and right. Centre again to fly straight. Arrow keys also steer.'
             : settings.controls === 'flightstick' && lesson.step === 1 ? 'Move the cursor gently above, then below the centre circle. Return to centre to stop pitching. W / S adjusts throttle in this control style.'
             : lesson.step === 4 && settings.autoFire ? 'Line up the white lead diamond. Automatic cannons fire on clear targets. Brake for precision and clear two scouts.' : current.detail;
         el('coach-progress').style.width = `${lessonProgress(lesson, run) * 100}%`;

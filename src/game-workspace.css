@@ -30,7 +30,7 @@
 #app .game-workspace .workspace-surface.is-panning{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 #app .game-workspace .workspace-surface.is-panning:active{cursor:grabbing}
 #app .game-workspace .workspace-surface.is-panning *{cursor:inherit;touch-action:none}
-#app .game-workspace .workspace-surface.is-enlarged>.workspace-board{width:max(100%,var(--workspace-large-width,680px));max-width:none;margin:auto}
+#app .game-workspace .workspace-surface.is-enlarged>.workspace-board{width:max(125%,var(--workspace-large-width,680px));max-width:none;margin:auto}
 .workspace-inputs{grid-row:3;min-width:0}
 .workspace-actions{grid-row:4;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 #app .workspace-actions>.button{min-height:40px;flex:1;padding:7px 8px;font-size:11px;white-space:nowrap;min-width:44px}
@@ -82,9 +82,13 @@
 #app .game-workspace .four-board{aspect-ratio:7/6;padding:10px;gap:7px}
 #app .game-workspace .plus-nim-board{padding:10px;gap:6px;aspect-ratio:1.5;display:grid;grid-template-rows:repeat(var(--nim-piles,3),minmax(0,1fr))}
 #app .game-workspace .nim-pile{padding:6px;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:5px}
-#app .game-workspace .nim-pile>div:first-child{font-size:11px;line-height:1.2}
+#app .game-workspace .nim-pile>div:first-child{font-size:11px;line-height:1.2;margin:0}
 #app .game-workspace .nim-pile b{font-size:18px}
-#app .game-workspace .nim-objects{gap:4px;display:flex;flex-wrap:nowrap;align-items:center}
+#app .game-workspace .nim-objects{gap:4px;display:flex;flex-wrap:nowrap;align-items:center;min-height:0}
+@container (max-height:290px){
+ #app .game-workspace .nim-pile{grid-template-columns:46px minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:2px}
+ #app .game-workspace .nim-pile>div:first-child{flex-direction:column;justify-content:center}
+}
 #app .game-workspace .nim-stone{flex:0 1 38px;width:38px;min-height:36px;min-width:0}
 #app .game-workspace .domino-line.workspace-board{height:100%;width:100%;min-height:0;margin:0;padding:12px;display:flex;align-content:center;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px;overflow:auto;background:var(--felt);color:var(--felt-text);border:1px solid var(--line);border-radius:12px}
 #app .workspace-inputs .plus-domino-rival{font-size:10px;min-height:0;margin:0}
@@ -141,7 +145,25 @@
  #app .game-workspace .senet-board .race-counter{left:calc((100 - var(--senet-y)) * 1%)!important;top:calc(var(--senet-x) * 1%)!important;width:29%;height:8.7%}
  #app .game-workspace .senet-house small{font-size:10px;top:2px;left:3px}
 }
-@media(max-height:500px) and (min-width:601px){
+/* Wide windows have room beside the board for scores, actions and hints.
+   Card games need the full width for the player's hand. */
+@media(min-width:960px) and (min-height:501px) and (min-aspect-ratio:4/3){
+ #app .game-workspace .arena:not(:has(.workspace-card-field)){
+   grid-template-columns:minmax(0,1fr) clamp(310px,31%,420px);
+   grid-template-rows:auto auto auto minmax(0,1fr) auto;
+   gap:12px 18px;
+ }
+ #app .game-workspace .arena:not(:has(.workspace-card-field))>.workspace-surface{grid-column:1;grid-row:1/-1}
+ #app .game-workspace .arena:not(:has(.workspace-card-field))>:not(.workspace-surface){grid-column:2;min-width:0}
+ #app .arena:not(:has(.workspace-card-field))>.workspace-inputs{grid-row:2}
+ #app .arena:not(:has(.workspace-card-field))>.workspace-actions{grid-row:3}
+ #app .arena:not(:has(.workspace-card-field))>.workspace-feedback{grid-row:4;max-height:none;min-height:0}
+ #app .game-workspace .arena:not(:has(.workspace-card-field))>.status-card{grid-row:5;max-height:96px}
+ #app .arena:not(:has(.workspace-card-field))>.workspace-actions>.button{flex-basis:28%;min-height:44px;font-size:12px}
+ #app .workspace-inputs .number-pad{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #app .workspace-inputs .plus-number-pad{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(max-height:500px) and (min-width:560px){
  #app .game-workspace{padding:4px 12px;grid-template-rows:minmax(0,1fr)}
  #app .game-workspace>.page-heading{display:none}
  #game-workspace>.arcade-panel-tabs button{min-height:34px}
@@ -155,4 +177,10 @@
  #app .workspace-actions>.button{flex-basis:28%;min-height:38px}
  #app .workspace-inputs :is(.number-pad,.plus-number-pad){grid-template-columns:repeat(5,minmax(0,1fr))}
  #app .workspace-inputs :is(.number-pad,.plus-number-pad) button{min-height:38px;font-size:16px}
+}
+@media(max-height:380px) and (min-width:560px){
+ #app .game-workspace .arena{container-type:size;overflow:auto;row-gap:3px}
+ #app .game-workspace .workspace-surface{max-height:100cqh;position:sticky;top:0}
+ #app .workspace-actions>.button,#app .workspace-inputs :is(.number-pad,.plus-number-pad) button{min-height:34px;padding-block:3px}
+ #app .game-workspace .arena>.status-card{max-height:36px;padding-block:3px}
 }

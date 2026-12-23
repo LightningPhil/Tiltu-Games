@@ -72,6 +72,26 @@ test('mouse flight stick arms at neutral, has independent throttle and strafe, a
     });
 });
 
+test('trackpad crossings engage near centre and arrow steering releases a displaced stick', async () => {
+    await withDom(({ input, canvas, document, settings }) => {
+        settings.controls = 'flightstick';
+        const move = (clientX: number) => send(canvas, 'pointermove', { pointerType: 'mouse', clientX, clientY: 50 });
+        move(5); move(95);
+        assert.equal(input.mouseStick.active, false);
+        send(canvas, 'pointerleave');
+        move(45);
+        assert.equal(input.mouseStick.active, false);
+        move(55);
+        assert.equal(input.mouseStick.active, true);
+        move(90);
+        assert.equal(input.sample(.01, null).yaw, -1);
+        send(document, 'keydown', { code: 'ArrowLeft' });
+        assert.equal(input.sample(.01, null).yaw, 1);
+        send(document, 'keyup', { code: 'ArrowLeft' });
+        assert.equal(input.sample(.01, null).yaw, 0);
+    });
+});
+
 test('the visible afterburner and touch boost share hold state without releasing each other', async () => {
     await withDom(({ input, elements }) => {
         const desktop = elements.get('afterburner-button'), touch = elements.get('touch-boost');

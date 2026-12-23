@@ -1046,6 +1046,24 @@ class Player {
         }
     }
 
+    movementInput() {
+        let dx = Number(!!(Game.keys.d || Game.keys.ArrowRight)) - Number(!!(Game.keys.a || Game.keys.ArrowLeft));
+        let dy = Number(!!(Game.keys.s || Game.keys.ArrowDown)) - Number(!!(Game.keys.w || Game.keys.ArrowUp));
+        if (!dx && !dy && Game.stick) {
+            dx = Game.stick.x;
+            dy = Game.stick.y;
+        }
+        if (!dx && !dy && Game.pointer.active) {
+            const px = Game.pointer.x - this.x, py = Game.pointer.y - this.y;
+            if (Math.hypot(px, py) > 1) {
+                dx = px / this.speedBase;
+                dy = py / this.speedBase;
+            }
+        }
+        const length = Math.max(1, Math.hypot(dx, dy));
+        return { dx: dx / length, dy: dy / length };
+    }
+
     update(dt) {
         Object.keys(this.buffs).forEach(k => this.buffs[k] = Math.max(0, this.buffs[k] - dt));
         this.dashCooldown=Math.max(0,this.dashCooldown-dt);this.dashTimer=Math.max(0,this.dashTimer-dt);
@@ -1055,15 +1073,8 @@ class Player {
         this.updateStats();
         if (this.rechargeDelay <= 0) this.regenShield = Math.min(this.regenShield + this.regenPerSecond * dt/1000, this.maxRegenShield);
 
-        let dx = 0, dy = 0;
-        if (Game.keys.w || Game.keys.ArrowUp) dy = -1;
-        if (Game.keys.s || Game.keys.ArrowDown) dy = 1;
-        if (Game.keys.a || Game.keys.ArrowLeft) dx = -1;
-        if (Game.keys.d || Game.keys.ArrowRight) dx = 1;
-        if(!dx&&!dy&&Game.stick){dx=Game.stick.x;dy=Game.stick.y;}
-        if(Game.pointer.active&&!dx&&!dy){const px=Game.pointer.x-this.x,py=Game.pointer.y-this.y,d=Math.hypot(px,py);if(d>1){const step=Math.min(1,d/this.speedBase);dx=px/d*step;dy=py/d*step;}}
-        const moveLen=Math.hypot(dx,dy);if(moveLen>1){dx/=moveLen;dy/=moveLen;}
-        if(moveLen>.05){this.lastDX=dx;this.lastDY=dy;}
+        let { dx, dy } = this.movementInput();
+        if (Math.hypot(dx, dy) > .05) { this.lastDX = dx; this.lastDY = dy; }
         if(this.dashTimer>0){dx=this.dashX*ABILITIES.dashSpeed;dy=this.dashY*ABILITIES.dashSpeed;if(!Game.profile.settings.reducedMotion)createParticles(this.x,this.y,'#48e6ff',1);}
         
         if (dx < 0) this.tilt = Math.max(this.tilt - 0.1, -0.4);
@@ -1096,9 +1107,9 @@ class Player {
 
     dash() {
         if(!Game.active||Game.paused||Game.shopPhase==='beacon'||this.dashCooldown>0)return false;
-        let dx=Number(!!(Game.keys.d||Game.keys.ArrowRight))-Number(!!(Game.keys.a||Game.keys.ArrowLeft));
-        let dy=Number(!!(Game.keys.s||Game.keys.ArrowDown))-Number(!!(Game.keys.w||Game.keys.ArrowUp));
-        if(!dx&&!dy){dx=this.lastDX;dy=this.lastDY;}
+        // A thumb can change direction and dash between two simulation ticks.
+        let { dx, dy } = this.movementInput();
+        if (Math.hypot(dx, dy) <= .05) { dx = this.lastDX; dy = this.lastDY; }
         const length=Math.hypot(dx,dy)||1;this.dashX=dx/length;this.dashY=dy/length;
         this.dashCooldown=getShip(Game.shipId).dashCooldown;this.dashTimer=ABILITIES.dashDuration;
         this.hitGrace=Math.max(this.hitGrace,ABILITIES.dashDuration+40);Game.stats.dashes++;AudioEngine.playAbility('dash');Game.updateHUD();return true;
@@ -1436,9 +1447,13 @@ class Bullet {
         if(this.owner==='player'){CTX.strokeStyle=this.color;CTX.lineWidth=this.kind==='mega'?this.radius*1.5:this.isPlasma?6:3;CTX.beginPath();CTX.moveTo(this.x-this.vx*.65,this.y-this.vy*.65);CTX.lineTo(this.x,this.y);CTX.stroke();}
         else{
             CTX.translate(this.x,this.y);CTX.rotate(Math.atan2(this.vy,this.vx));
-            CTX.fillStyle=this.color;CTX.strokeStyle='#b8d6ff';CTX.lineWidth=1.2;
-            CTX.beginPath();CTX.moveTo(8,0);CTX.lineTo(0,-4.5);CTX.lineTo(-7,0);CTX.lineTo(0,4.5);CTX.closePath();CTX.fill();CTX.stroke();
-            CTX.strokeStyle='#deefff';CTX.lineWidth=1.5;CTX.beginPath();CTX.moveTo(-3,0);CTX.lineTo(3,0);CTX.stroke();
+            // The tapered wake shows travel direction even against a busy starfield.
+            CTX.fillStyle='rgba(80,158,255,.6)';
+            CTX.beginPath();CTX.moveTo(-3,-3);CTX.lineTo(-17,0);CTX.lineTo(-3,3);CTX.fill();
+            CTX.beginPath();CTX.moveTo(8,0);CTX.lineTo(0,-4.5);CTX.lineTo(-7,0);CTX.lineTo(0,4.5);CTX.closePath();
+            CTX.shadowBlur=0;CTX.strokeStyle='#081330';CTX.lineWidth=4;CTX.stroke();
+            CTX.fillStyle=this.color;CTX.fill();CTX.strokeStyle='#b8eaff';CTX.lineWidth=1.4;CTX.stroke();
+            CTX.strokeStyle='white';CTX.lineWidth=2;CTX.beginPath();CTX.moveTo(-2,0);CTX.lineTo(4,0);CTX.stroke();
         }
         CTX.restore();
     }

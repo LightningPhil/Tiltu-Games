@@ -26,6 +26,10 @@ void main(){
  vec3 solar=mix(vec3(1.0,.23,.32),vec3(1.0,.85,.52),smoothstep(.02,.20,d.y));
  color=mix(color,solar,disc*stripe);
  if(retro>.5){vec3 simple=mix(vec3(.09,.035,.16),vec3(.005,.008,.035),smoothstep(0.0,.5,h));simple+=vec3(.16,.03,.07)*pow(max(alignment,0.0),14.0);gl_FragColor=vec4(mix(simple,solar,disc*stripe),1.0);return;}
+ // A narrow warm limb and softer outer glow, keeping the gaps in the sun dark.
+ float rim=1.0-smoothstep(.0,.00042,abs(alignment-.99515));
+ float halo=smoothstep(.988,.995,alignment)*(1.0-disc);
+ color+=vec3(.17,.065,.018)*halo+vec3(.28,.25,.12)*rim*stripe;
  vec2 p=d.xz*5.0+vec2(d.y*11.0,time*.002);
  float cloud=fbm(p+fbm(p*1.9));
  float veil=smoothstep(.42,.76,cloud)*smoothstep(.015,.12,d.y)*(1.0-smoothstep(.26,.6,d.y));

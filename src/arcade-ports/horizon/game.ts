@@ -4,7 +4,7 @@ import { DIFFICULTIES, FLIGHT, clamp, awardKill, type Difficulty, type Point } f
 import { DEFAULT_MUSIC_TRACK, isMusicTrack, type MusicTrackId } from './soundtrack.ts';
 
 export type Mode = 'mission' | 'endless' | 'practice' | 'cruise';
-export type Controls = 'keyboard' | 'mouse' | 'flightstick' | 'gamepad' | 'touch';
+export type Controls = 'keyboard' | 'mouse' | 'gamepad' | 'touch';
 export type VisualStyle = 'neon' | 'retro';
 export const SECTORS = [
     { name: 'NEON MILE', objective: 'Clear 6 scout drones', quota: 6, color: 0x00d9ff },
@@ -154,22 +154,23 @@ export function randomSource(seed: number) {
 }
 export interface Settings {
     difficulty: Difficulty; mode: Mode; controls: Controls; sensitivity: number; stabilized: boolean;
-    aimAssist: boolean; autoFire: boolean; sound: boolean; music: boolean; reducedMotion: boolean; invertY: boolean; pilot: string;
+    aimAssist: boolean; sound: boolean; music: boolean; reducedMotion: boolean; invertY: boolean; pilot: string;
     quality: 'cinematic' | 'performance'; view: 'cockpit' | 'clear' | 'chase'; musicVolume: number; effectsVolume: number;
     cruiseSpeed: number;
     visualStyle: VisualStyle;
     musicTrack: MusicTrackId;
 }
 export function parseSettings(raw: string | null, prefersReducedMotion = false, touchControls = false): Settings {
-    const settings: Settings = { difficulty: 'arcade', mode: 'mission', controls: touchControls ? 'touch' : 'flightstick', sensitivity: 1,
-        stabilized: true, aimAssist: true, autoFire: touchControls, sound: true, music: true, reducedMotion: prefersReducedMotion, invertY: false, pilot: 'ACE',
+    const settings: Settings = { difficulty: 'arcade', mode: 'mission', controls: touchControls ? 'touch' : 'mouse', sensitivity: 1,
+        stabilized: true, aimAssist: true, sound: true, music: true, reducedMotion: prefersReducedMotion, invertY: false, pilot: 'ACE',
         quality: touchControls ? 'performance' : 'cinematic', view: 'cockpit', musicVolume: .48, effectsVolume: .8, cruiseSpeed: 95, visualStyle: 'neon', musicTrack: DEFAULT_MUSIC_TRACK };
     try {
         const stored = JSON.parse(raw || '{}');
         if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return settings;
         if (Object.hasOwn(DIFFICULTIES, stored.difficulty)) settings.difficulty = stored.difficulty;
         if (['mission', 'endless', 'practice', 'cruise'].includes(stored.mode)) settings.mode = stored.mode;
-        if (['keyboard', 'mouse', 'flightstick', 'gamepad', 'touch'].includes(stored.controls)) settings.controls = stored.controls;
+        if (stored.controls === 'flightstick') settings.controls = touchControls ? 'touch' : 'mouse';
+        else if (['keyboard', 'mouse', 'gamepad', 'touch'].includes(stored.controls)) settings.controls = stored.controls;
         if (['neon', 'retro'].includes(stored.visualStyle)) settings.visualStyle = stored.visualStyle;
         if (isMusicTrack(stored.musicTrack)) settings.musicTrack = stored.musicTrack;
         if (Number.isFinite(stored.sensitivity)) settings.sensitivity = clamp(stored.sensitivity, 0.6, 1.5);
@@ -178,7 +179,7 @@ export function parseSettings(raw: string | null, prefersReducedMotion = false, 
         for (const key of ['musicVolume', 'effectsVolume'] as const) if (Number.isFinite(stored[key])) settings[key] = clamp(stored[key], 0, 1);
         if (Number.isFinite(stored.cruiseSpeed)) settings.cruiseSpeed = clamp(stored.cruiseSpeed, 60, 150);
         if (typeof stored.pilot === 'string') settings.pilot = stored.pilot.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 3) || 'ACE';
-        for (const key of ['stabilized', 'aimAssist', 'autoFire', 'sound', 'music', 'reducedMotion', 'invertY'] as const) if (typeof stored[key] === 'boolean') settings[key] = stored[key];
+        for (const key of ['stabilized', 'aimAssist', 'sound', 'music', 'reducedMotion', 'invertY'] as const) if (typeof stored[key] === 'boolean') settings[key] = stored[key];
     } catch { /* Bad preferences never prevent a flight. */ }
     return settings;
 }

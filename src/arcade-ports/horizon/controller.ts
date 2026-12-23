@@ -14,6 +14,7 @@ import { routeCode, parseRoute } from './routes.ts';
 import { gateApproach, clearApproach } from './navigation.ts';
 import { City } from './city.ts';
 import { FlightRenderer } from './rendering.ts';
+import { flightGuide } from './panels.ts';
 import { Input, type FlightInput } from './input.ts';
 import { createCraft, createCockpit, animateCraft, disposeObject, Effects, Airflow } from './visuals.ts';
 import { LESSONS, createLesson, tickLesson, lessonProgress } from './training.ts';
@@ -125,6 +126,17 @@ function init() {
         needsRender = true;
     });
     document.addEventListener('keydown', event => {
+        if (event.code === 'KeyH' && !event.repeat && state === 'playing') {
+            event.preventDefault();
+            pauseGame();
+            const panel = el('pause-controls').closest('[role="tabpanel"]')!;
+            const tab = el(panel.getAttribute('aria-labelledby')!);
+            tab.click();
+            tab.focus({ preventScroll: true });
+        }
+        if (event.code === 'Enter' && !event.repeat && state === 'playing' && event.target === renderer.domElement) {
+            event.preventDefault(); el('fullscreen-button').click();
+        }
         if (event.code === 'KeyM' && !event.repeat && state === 'playing') { event.preventDefault(); settings.sound = !settings.sound; applyAudio(); persistSettings(); }
         if (event.code === 'KeyV' && !event.repeat && state === 'playing') { event.preventDefault(); cycleView(); }
         if (state === 'playing' && ['Minus', 'Equal', 'BracketLeft', 'BracketRight'].includes(event.code)) {
@@ -149,7 +161,7 @@ function bindSettings() {
         settings.sensitivity = Number(el<HTMLInputElement>('sensitivity').value);
         el('sensitivity-value').textContent = settings.sensitivity.toFixed(2) + '×'; persistSettings();
     });
-    for (const [id, key] of [['stabilized', 'stabilized'], ['aim-assist', 'aimAssist'], ['auto-fire', 'autoFire'], ['sound', 'sound'], ['music', 'music'], ['reduced-motion', 'reducedMotion'], ['invert-y', 'invertY']] as const) {
+    for (const [id, key] of [['stabilized', 'stabilized'], ['aim-assist', 'aimAssist'], ['sound', 'sound'], ['music', 'music'], ['reduced-motion', 'reducedMotion'], ['invert-y', 'invertY']] as const) {
         el<HTMLInputElement>(id).checked = settings[key];
         el(id).addEventListener('change', () => {
             settings[key] = el<HTMLInputElement>(id).checked;
@@ -171,9 +183,6 @@ function bindSettings() {
     });
     el('pause-assist').addEventListener('change', () => {
         settings.aimAssist = el<HTMLInputElement>('pause-assist').checked; el<HTMLInputElement>('aim-assist').checked = settings.aimAssist; persistSettings();
-    });
-    el('pause-auto-fire').addEventListener('change', () => {
-        settings.autoFire = el<HTMLInputElement>('pause-auto-fire').checked; el<HTMLInputElement>('auto-fire').checked = settings.autoFire; persistSettings(); updateSetup();
     });
     for (const id of ['quality', 'pause-quality']) {
         el<HTMLSelectElement>(id).value = settings.quality;
@@ -271,19 +280,10 @@ function updateSetup() {
     el('mission-route').hidden = settings.mode !== 'mission';
     el('cruise-setup').hidden = settings.mode !== 'cruise';
     el<HTMLSelectElement>('difficulty').disabled = settings.mode === 'cruise';
-    const controlNotes = {
-        flightstick: 'Centre the cursor to engage. Move it gently to pitch/yaw; return to centre to stop turning. W/S changes throttle, A/D strafes, Q/E rolls. Shift ignites the afterburner; Ctrl brakes.',
-        keyboard: 'W/S pitches, A/D turns, Q/E rolls. Tap for fine corrections; release to stop turning. −/+ or wheel changes throttle. Shift ignites the afterburner; Ctrl brakes. Z/C strafes.',
-        mouse: 'Move or drag the mouse to aim; click fires, right-click releases EMP. WASD also steers. −/+ or wheel changes throttle. Shift ignites the afterburner; Ctrl brakes.',
-        gamepad: 'Connect a standard controller and press a button. Left stick pitches/turns; right stick rolls/changes throttle. RT fires, LT brakes, RB boosts, LB drifts, B releases EMP. X levels, Y changes view. Keyboard remains available.',
-        touch: 'Touch the right stick, then drag to steer. Hold FIRE on the left; BRAKE, BOOST, EMP and LEVEL sit in between. EMP clears nearby shots; LEVEL recovers your attitude. The −/+ buttons adjust throttle. Enable Automatic cannons to free your left thumb.',
-    };
-    const controlNote = `${controlNotes[settings.controls]} Steering follows the craft’s axes. Manual bank holds; R / LEVEL / gamepad X recovers level flight.`;
-    el('control-description').textContent = controlNote; el('control-summary').textContent = controlNote;
-    el('pause-control-summary').textContent = controlNote;
-    document.body.classList.toggle('using-flightstick', settings.controls === 'flightstick');
+    const guide = flightGuide(settings.controls);
+    el('control-description').textContent = guide.note;
+    el('control-summary').innerHTML = el('pause-control-summary').innerHTML = guide.html;
     document.body.classList.toggle('using-touch', settings.controls === 'touch');
-    if (settings.autoFire) el('control-description').textContent += ' Automatic cannons are armed: line up a clear target to fire. Space, RT, or FIRE also gives manual control.';
     el('start').textContent = settings.mode === 'cruise' ? 'FLY THE SUNSET →' : settings.mode === 'practice' ? 'TAKE A PRACTICE FLIGHT →' : settings.mode === 'mission' ? 'LAUNCH INTERCEPT →' : 'ENTER THE HUNT →';
 }
 function bindRoutes() {
@@ -382,11 +382,10 @@ function startGame(seed?: number) {
     el('start').blur(); el('retry').blur();renderer.domElement.focus({preventScroll:true});
     el('save-score').textContent = 'SAVE CALLSIGN';
     if (run.mode !== 'cruise') { spawnEnemy(0, 420, 0, true); spawnEnemy(0, 650, 28, true); spawnEnemy(0, 850, -35, true); }
-    const intro = settings.autoFire ? 'Auto cannons armed · line up the diamond · brake for precision'
-        : settings.controls === 'touch' || coarsePointer.matches || window.innerWidth <= 700 ? 'Drag to steer · hold FIRE · tap LEVEL to recover'
-        : settings.controls === 'flightstick' ? 'Mouse or arrows steer · W/S throttle · Space fires'
-        : settings.controls === 'mouse' ? 'Move or drag to aim · Shift afterburner · R level' : controls.controller ? 'Left stick steers · RT fires · LT brakes · RB afterburner'
-        : 'Tap to steer · Space fire · Ctrl precision · R level';
+    const intro = settings.controls === 'touch' || coarsePointer.matches || window.innerWidth <= 700 ? 'Drag to steer · hold FIRE · tap LEVEL to recover'
+        : settings.controls === 'mouse' ? 'Mouse / WASD to steer · Click to fire · H controls · Esc pause'
+        : settings.controls === 'gamepad' ? 'Left stick steers · RT fires · LT brakes · RB boosts'
+        : 'WASD or arrows steer · Space fires · H controls';
     showMessage(run.mode === 'cruise' ? 'SUNSET CRUISE' : run.mode === 'practice' ? 'FLIGHT SCHOOL' : run.mode === 'endless' ? 'ENDLESS HUNT' : 'NEON MILE', run.mode === 'cruise' ? 'Follow your own line · V changes view · R levels your wings' : intro, 4.5, 2);
     updateHud(); applyAudio(); controls.capture(true); lastFrame = performance.now();
 }
@@ -397,15 +396,16 @@ function pauseGame() {
     el('pause-summary').textContent = `${run.mode === 'mission' ? SECTORS[run.sector].name : run.mode === 'cruise' ? 'SUNSET CRUISE' : run.mode === 'practice' ? 'FLIGHT SCHOOL' : 'CITY HUNT'} · ${(flightDistance / 1000).toFixed(1)}km · ${formatTime(run.elapsed)} airborne`;
     el<HTMLInputElement>('pause-sensitivity').value = String(settings.sensitivity);
     el('pause-sensitivity-value').textContent = settings.sensitivity.toFixed(2) + '×'; el<HTMLInputElement>('pause-assist').checked = settings.aimAssist;
-    el<HTMLInputElement>('pause-auto-fire').checked = settings.autoFire;
     el('finish-flight').hidden = run.mode === 'mission'; el('finish-flight').textContent = run.mode === 'cruise' ? 'FINISH CRUISE' : run.mode === 'practice' ? 'FINISH PRACTICE' : 'END AND LOG FLIGHT';
     el('pause-cruise-setup').hidden = run.mode !== 'cruise';
     el('pause-title').focus({ preventScroll: true });
+    el('pause-title').parentElement!.scrollTop = 0;
 }
 function resumeGame() {
     if (state !== 'paused') return;
     musicPreview = false; state = 'playing'; controls.clear(); el('pause-screen').hidden = true; el('resume').blur();
-    lastFrame = performance.now(); applyAudio(); controls.capture();
+    renderer.domElement.focus({ preventScroll: true });
+    lastFrame = performance.now(); applyAudio(); controls.capture(true);
 }
 function returnToMenu() {
     state = 'menu'; controls.release(); applyAudio();
@@ -697,12 +697,12 @@ function updateFlight(dt: number, input: FlightInput) {
     if (Math.abs(input.pitch) > 0.02 || Math.abs(input.roll) > 0.02 || Math.abs(input.mouseY) > 0.02) leveling = false;
     if (Math.abs(input.roll) > .02) manualBanking = true;
     const turnScale = settings.sensitivity * (input.brake ? .72 : 1);
-    const pitch = pilotAxis(pitchRate, input.pitch * (settings.invertY ? -1 : 1), .95 * turnScale, dt);
-    const yaw = pilotAxis(yawRate, input.yaw, .90 * turnScale, dt);
-    const roll = pilotAxis(rollRate, input.roll, 1.65 * settings.sensitivity, dt);
+    const pitch = pilotAxis(pitchRate, input.pitch * (settings.invertY ? -1 : 1), FLIGHT.pitchRate * turnScale, dt);
+    const yaw = pilotAxis(yawRate, input.yaw, FLIGHT.yawRate * turnScale, dt);
+    const roll = pilotAxis(rollRate, input.roll, FLIGHT.rollRate * settings.sensitivity, dt);
     pitchRate = pitch.rate; yawRate = yaw.rate; rollRate = roll.rate;
-    const pitchAngle = pitch.angle - input.mouseY * 0.0021 * settings.sensitivity * (settings.invertY ? -1 : 1);
-    const yawAngle = yaw.angle - input.mouseX * 0.0021 * settings.sensitivity;
+    const pitchAngle = pitch.angle - input.mouseY * FLIGHT.mouseRadiansPerPixel * turnScale * (settings.invertY ? -1 : 1);
+    const yawAngle = yaw.angle - input.mouseX * FLIGHT.mouseRadiansPerPixel * turnScale;
     flightDelta.yaw = yawAngle; flightDelta.pitch = pitchAngle;
     const assistedRoll = settings.stabilized && !manualBanking && !leveling ? autoBankAngle(readAttitude(player.quaternion, flightAttitude), yawAngle / dt, dt) : 0;
     player.quaternion.copy(rotateBody(player.quaternion, pitchAngle, yawAngle, roll.angle + assistedRoll));
@@ -810,16 +810,18 @@ function updateTarget(draw = false) {
     if (!draw) return;
     const bore = player.position.clone().addScaledVector(forward, 700).project(camera);
     el('crosshair').style.left = `${(bore.x * .5 + .5) * 100}%`; el('crosshair').style.top = `${(-bore.y * .5 + .5) * 100}%`;
-    const cue = el('mouse-flight-cue'), stick = controls.mouseStick;
-    cue.hidden = settings.controls !== 'flightstick' || controls.controller || coarsePointer.matches;
-    const length = Math.hypot(stick.x, stick.y);
-    el('mouse-flight-dot').style.transform = `translate(${stick.x}px,${stick.y}px)`;
-    el('mouse-flight-tether').style.width = `${length}px`; el('mouse-flight-tether').style.transform = `rotate(${Math.atan2(stick.y, stick.x)}rad)`;
-    cue.classList.toggle('armed', stick.active); (cue.lastElementChild as HTMLElement).textContent = stick.active ? '' : 'CENTRE CURSOR TO ENGAGE';
     let travel: any = null;
     if (speed > 10 && (currentInput.drift || currentInput.strafeX || currentInput.strafeY || velocity.clone().normalize().dot(forward) < .995)) travel = player.position.clone().addScaledVector(velocity.clone().normalize(), 650);
     positionMarker('velocity-marker', travel);
-    el('crosshair').classList.toggle('tracking', canAssist); el('crosshair').classList.toggle('hit', hitTime > 0); el('crosshair').classList.toggle('kill', killTime > 0);
+    const shielded = target?.userData.boss && !target.userData.exposed;
+    // With assist off, a green sight still indicates a direct shot through the lead box.
+    let aligned = canAssist && !shielded;
+    if (!settings.aimAssist && target && !shielded && shotPathClear) {
+        const leadBox = target.userData.box.clone().translate(targetAim.clone().sub(target.position)).expandByScalar(-0.6);
+        aligned = segmentBoxFraction(player.position, player.position.clone().addScaledVector(forward, FLIGHT.laserRange), leadBox) !== null;
+    }
+    el('crosshair').classList.toggle('tracking', aligned); el('crosshair').classList.toggle('hit', hitTime > 0); el('crosshair').classList.toggle('kill', killTime > 0);
+    el('crosshair').classList.toggle('firing', shotCooldown > 0 && !settings.reducedMotion);
     el('crosshair').classList.toggle('blocked', blockedTime > 0);
     positionMarker('target-marker', target?.position); positionMarker('lead-marker', targetAim); positionMarker('gate-marker', gate?.position);
     positionMarker('boss-marker', boss && target !== boss ? boss.position : null);
@@ -829,9 +831,13 @@ function updateTarget(draw = false) {
         el('target-marker').style.setProperty('--target-color', data.charge > 0 ? '#ff567e' : data.boss ? '#ffb276' : '#' + data.tier.color.toString(16).padStart(6, '0'));
         el('target-health').style.width = `${data.health / data.maxHealth * 100}%`;
     }
-    el('target-status').textContent = target?.userData.boss && !target.userData.exposed ? 'SHIELDED · WAIT FOR THE CORE'
-        : target && !shotPathClear ? 'SHOT PATH BLOCKED · CHANGE ANGLE'
-        : target?.userData.stunned > 0 ? 'EMP DISRUPTED · OPEN FIRE' : canAssist ? settings.autoFire ? 'AUTO CANNONS · ALIGNED' : 'CANNONS ALIGNED' : target ? 'AIM AT THE LEAD DIAMOND' : run.mode === 'cruise' ? 'YOUR CITY. YOUR LINE.' : 'SCAN THE SKYLINE';
+    const fireHint = controls.controller ? 'HOLD RT' : settings.controls === 'touch' || coarsePointer.matches ? 'TAP OR HOLD FIRE' : 'CLICK OR SPACE';
+    el('target-status').classList.toggle('aligned', aligned);
+    el('target-status').textContent = shielded ? 'SHIELDED · WAIT FOR THE CORE'
+        : target && !shotPathClear ? 'BLOCKED · CHANGE ANGLE'
+        : target?.userData.stunned > 0 ? 'EMP DISRUPTED'
+        : aligned ? currentInput.fire ? 'ON TARGET' : fireHint
+        : target ? 'AIM AT THE DIAMOND' : run.mode === 'cruise' ? 'YOUR CITY. YOUR LINE.' : 'SCAN THE SKYLINE';
     drawThreatMarkers(); drawGuide(); drawAttitude();
 }
 function positionMarker(id: string, position: any) {
@@ -1067,9 +1073,7 @@ function updateHud() {
         el('coach-step').textContent = complete ? 'WINGS EARNED' : `FLIGHT SCHOOL / ${lesson.step + 1} OF ${LESSONS.length}`;
         el('coach-title').textContent = complete ? 'YOU ARE CLEARED TO FLY' : current.title;
         el('coach-detail').textContent = complete ? 'Keep flying freely, or pause to finish. Select Sector intercept on the flight deck when you are ready.'
-            : settings.controls === 'flightstick' && lesson.step === 0 ? 'Centre the cursor, then move left and right. Centre again to fly straight. Arrow keys also steer.'
-            : settings.controls === 'flightstick' && lesson.step === 1 ? 'Move the cursor gently above, then below the centre circle. Return to centre to stop pitching. W / S adjusts throttle in this control style.'
-            : lesson.step === 4 && settings.autoFire ? 'Line up the white lead diamond. Automatic cannons fire on clear targets. Brake for precision and clear two scouts.' : current.detail;
+            : current.detail;
         el('coach-progress').style.width = `${lessonProgress(lesson, run) * 100}%`;
     }
     el('boss-panel').hidden = !boss;
@@ -1080,12 +1084,13 @@ function updateHud() {
         el('boss-panel').classList.toggle('exposed', boss.userData.exposed);
     }
     el('flight-mode').textContent = currentInput.drift ? 'DRIFT · RELEASE ALT / LB TO RECOUPLE' : leveling ? 'RECOVERING LEVEL FLIGHT' : currentInput.brake ? 'RETRO THRUST / BRAKE' : boostActive ? 'AFTERBURNER' : settings.controls === 'mouse' && document.pointerLockElement !== renderer.domElement
-        ? controls.captureDenied ? 'DRAG VIEW TO AIM + FIRE' : 'CLICK VIEW FOR MOUSE AIM' : run.mode === 'cruise' ? 'SUNSET CRUISE' : settings.autoFire ? 'AUTO CANNONS ARMED' : controls.controller ? 'GAMEPAD LINKED' : settings.stabilized ? 'ASSISTED FLIGHT' : 'MANUAL FLIGHT';
+        ? controls.captureDenied ? 'WASD OR DRAG TO AIM + FIRE' : 'CLICK VIEW FOR MOUSE AIM' : run.mode === 'cruise' ? 'SUNSET CRUISE' : controls.controller ? 'GAMEPAD LINKED' : settings.stabilized ? 'ASSISTED FLIGHT' : 'MANUAL FLIGHT';
     let warning = '';
     if (player.position.y < 32) warning = 'LOW ALTITUDE · PULL UP';
     else if (player.position.y > 350) warning = 'FLIGHT CEILING · DESCEND';
     else {
-        const lookAhead = player.position.clone().addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(player.quaternion), speed * 1.25);
+        // Drifting and strafing can carry the ship sideways past the gunsight.
+        const lookAhead = player.position.clone().addScaledVector(velocity, 1.25);
         if (city.segmentHit(player.position, lookAhead, 3)) warning = 'OBSTACLE AHEAD · BRAKE / TURN';
         else if (enemies.some(ship => ship.userData.charge > 0)) warning = 'HOSTILE CHARGING · CHANGE COURSE';
         else if (projectiles.some(shot => shot.position.distanceToSquared(player.position) < 240 ** 2)) warning = 'INCOMING FIRE · EVADE / F EMP';
@@ -1126,17 +1131,7 @@ function simulate(dt: number) {
     hitTime = Math.max(0, hitTime - dt); killTime = Math.max(0, killTime - dt); blockedTime = Math.max(0, blockedTime - dt);
     manageEnemies(dt); const previous = updateFlight(dt, currentInput); if (state !== 'playing') return;
     updateTarget();
-    let automaticShot = false;
-    if (settings.autoFire && target && (!target.userData.boss || target.userData.exposed)) {
-        if (canAssist) automaticShot = true;
-        else if (!settings.aimAssist) {
-            const leadBox = target.userData.box.clone().translate(targetAim.clone().sub(target.position)).expandByScalar(-0.6);
-            automaticShot = shotPathClear
-                && segmentBoxFraction(player.position, player.position.clone().addScaledVector(forward, FLIGHT.laserRange), leadBox) !== null;
-        }
-    }
-    const trigger = currentInput.fire || automaticShot;
-    const cannon = cannonStep(shotCooldown, dt, trigger); shotCooldown = cannon.cooldown;
+    const cannon = cannonStep(shotCooldown, dt, currentInput.fire); shotCooldown = cannon.cooldown;
     if (cannon.fire) fireLaser();
     updateLasers(dt); if (state !== 'playing') return;
     updateProjectiles(dt, previous); if (state !== 'playing') return;

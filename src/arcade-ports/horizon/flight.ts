@@ -2,7 +2,7 @@
 import {document,window,localStorage,requestAnimationFrame,cancelAnimationFrame,setTimeout,clearTimeout,setInterval,clearInterval,AudioContext,ResizeObserver} from './environment.ts';
 // Units are seconds, world units, and radians. These routines are independent of rendering.
 export const FLIGHT = {
-    pitchRate: 0.9, yawRate: 1.05, rollRate: 1.65,
+    pitchRate: 1.15, yawRate: 1.18, rollRate: 1.8, mouseRadiansPerPixel: .0032,
     acceleration: 3.8, braking: 12, rollAcceleration: 6, rollBraking: 18,
     laserSpeed: 1450, laserRange: 1250, fireInterval: 0.16,
     assistAngle: Math.PI / 60, // A three-degree cone; never turns the ship for the player.
@@ -52,15 +52,8 @@ export function advanceSpeed(speed: number, target: number, dt: number) {
 
 // Fly-by-wire counter-thrust removes the long rotation tail after releasing a key or stick.
 export function pilotAxis(rate: number, demand: number, maximum: number, dt: number) {
-    return advanceAxis(rate, clamp(demand, -1, 1) * maximum, dt, 4.2, 32);
-}
-
-// A mouse flight stick commands a turn rate. Near the centre it has very fine authority.
-export function flightStick(x: number, y: number, radius: number) {
-    const length = Math.hypot(x, y), amount = clamp(length / Math.max(1, radius), 0, 1);
-    const strength = amount <= .045 ? 0 : ((amount - .045) / .955) ** 1.65;
-    if (strength === 0) return { x: 0, y: 0 };
-    return { x: length ? x / length * strength : 0, y: length ? y / length * strength : 0 };
+    // Ramp up in 180 ms. Stronger damping keeps the release overshoot below one degree at default sensitivity.
+    return advanceAxis(rate, clamp(demand, -1, 1) * maximum, dt, maximum / .18, maximum / .025);
 }
 
 export function flightVelocity(current: Point, desired: Point, dt: number, brake = false, drift = false, acceleration: Point = { x: 0, y: 0, z: 0 }) {

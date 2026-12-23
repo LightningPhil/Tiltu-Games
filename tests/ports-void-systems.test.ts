@@ -14,6 +14,18 @@ test('dash uses the intended direction, protects briefly and cannot be spammed',
     Game.keys.d=false;for(let i=0;i<200;i++)p.update(STEP_MS);
     assert.equal(p.dashCooldown,0);Game.togglePause();assert.equal(p.dash(),false);
 });
+test('dash follows a fresh stick flick or pointer drag before the next movement tick', () => {
+    const { Game } = loadGame();
+    const p = Game.player;
+    Game.stick = { x: .3, y: .4 };
+    assert.equal(p.dash(), true);
+    assert.deepEqual([p.dashX, p.dashY], [.6, .8]);
+    p.dashCooldown = p.dashTimer = 0;
+    Game.stick = { x: 0, y: 0 };
+    Game.pointer = { active: true, x: p.x - 50, y: p.y };
+    assert.equal(p.dash(), true);
+    assert.deepEqual([p.dashX, p.dashY], [-1, 0]);
+});
 test('shockwave consumes charge, clears hostile shots and damages only nearby enemies', () => {
     const { Game,Enemy,Bullet,Missile }=loadGame();const p=Game.player;
     const close=new Enemy('BASIC',1),far=new Enemy('BASIC',1);close.entryDelay=far.entryDelay=0;

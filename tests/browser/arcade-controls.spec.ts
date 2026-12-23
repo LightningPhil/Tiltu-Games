@@ -115,6 +115,41 @@ test('Ballistics lists every weapon on a phone and cancels a charged shot withou
   await expect(page.locator('.touch-fire')).toHaveAttribute('aria-pressed','false');
 });
 
+test('Horizon waits for a tap even with automatic cannons saved on an older phone', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(() => {
+    const settings = JSON.stringify({controls:'touch', autoFire:true, aimAssist:true});
+    const horizon = {data:{neon_horizon_settings_v3:settings},elapsed:0};
+    localStorage.setItem('grid-club-v1', JSON.stringify({version:1,actionArcade:{horizon}}));
+  });
+  await page.goto('./?game=horizon');
+  await page.locator('#start').tap();
+  await expect(page.locator('#target-status')).toHaveText('TAP OR HOLD FIRE');
+  // Let the opening scout stay in range long enough for an automatic volley to hit.
+  await expect.poll(async () => Number(await page.locator('#hud-speed').textContent())).toBeGreaterThan(350);
+  await expect(page.locator('#hud-score')).toHaveText('000000');
+  await page.locator('#touch-fire').tap();
+  await expect(page.locator('#hud-score')).toHaveText('000100');
+});
+
+test('Horizon leaves a clear sight and firing hint between landscape phone controls', async ({page}) => {
+  await page.setViewportSize({width:667,height:375});
+  await page.goto('./?game=horizon');
+  await page.locator('#start').tap();
+  const box = async (selector:string) => (await page.locator(selector).boundingBox())!;
+  for (const [width, height] of [[667,375],[568,320],[844,390]]) {
+    await page.setViewportSize({width,height});
+    const aim = await box('#crosshair'), hint = await box('#target-status');
+    const systems = await box('.systems-panel'), actions = await box('.hud-actions');
+    const deck = await box('#touch-controls'), message = await box('#event-message');
+    expect(systems.x).toBeGreaterThan(aim.x + aim.width);
+    expect(systems.y).toBeGreaterThanOrEqual(actions.y + actions.height);
+    expect(systems.y + systems.height).toBeLessThanOrEqual(deck.y);
+    expect(hint.y + hint.height).toBeLessThan(aim.y);
+    expect(message.x + message.width).toBeLessThan(hint.x);
+  }
+});
+
 test('Neon Horizon exposes flight, controls, presentation and audio without a long setup page',async({page})=>{
   await page.setViewportSize({width:390,height:844});await page.goto('./?game=horizon');
   await expect(page.locator('#horizon-deck')).toBeVisible();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pilotAxis, flightVelocity, flightStick, advanceSpeed } from '../src/arcade-ports/horizon/flight.ts';
+import { pilotAxis, flightVelocity, FLIGHT, advanceSpeed } from '../src/arcade-ports/horizon/flight.ts';
 
 test('fly-by-wire rotation stops promptly and keeps the same tap/reverse behaviour at every refresh rate', () => {
     const results: number[] = [];
@@ -16,11 +16,16 @@ test('fly-by-wire rotation stops promptly and keeps the same tap/reverse behavio
     assert.ok(Math.max(...results) - Math.min(...results) < 1e-8);
 });
 
-test('virtual stick has a quiet centre, fine correction zone, radial cap and symmetric diagonals', () => {
-    assert.deepEqual(flightStick(4, -4, 200), { x: 0, y: 0 });
-    const fine = flightStick(30, 0, 200); assert.ok(fine.x > 0 && fine.x < .04);
-    const diagonal = flightStick(400, 400, 200); assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.y) - 1) < 1e-12);
-    assert.equal(diagonal.x, diagonal.y); assert.equal(flightStick(-400, -400, 200).x, -diagonal.x);
+test('default pitch and yaw reach full speed quickly and stop inside a degree', () => {
+    for (const maximum of [FLIGHT.pitchRate, FLIGHT.yawRate]) {
+        const held = pilotAxis(0, 1, maximum, .18);
+        assert.equal(held.rate, maximum);
+        assert.ok(held.angle > .1);
+        const release = pilotAxis(held.rate, 0, maximum, .05);
+        assert.equal(release.rate, 0);
+        assert.ok(release.angle < Math.PI / 180);
+        assert.ok(pilotAxis(held.rate, -1, maximum, .05).rate < 0);
+    }
 });
 
 test('assisted velocity and displacement are consistent across refresh rates; strafe does not change aim', () => {

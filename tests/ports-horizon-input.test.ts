@@ -59,36 +59,46 @@ async function withDom(action: (env: any) => void | Promise<void>) {
     }
 }
 
-test('mouse flight stick arms at neutral, has independent throttle and strafe, and clears on leave and pause', async () => {
-    await withDom(({ input, canvas, document, settings }) => {
-        settings.controls = 'flightstick';
-        send(canvas, 'pointermove', { pointerType: 'mouse', clientX: 95, clientY: 50 }); assert.equal(input.sample(.01, null).yaw, 0, 'launching from a menu button cannot start a hard turn');
-        send(canvas, 'pointermove', { pointerType: 'mouse', clientX: 50, clientY: 50 }); assert.equal(input.mouseStick.active, true);
-        send(canvas, 'pointermove', { pointerType: 'mouse', clientX: 65, clientY: 40 });
-        send(document, 'keydown', { code: 'KeyW' }); send(document, 'keydown', { code: 'KeyD' });
-        const flight = input.sample(.01, null); assert.ok(flight.yaw < 0 && flight.pitch > 0); assert.equal(flight.throttleAxis, 1); assert.equal(flight.strafeX, 1);
-        send(canvas, 'pointerleave'); assert.equal(input.sample(.01, null).yaw, 0);
-        input.clear(); const clear = input.sample(.01, null); assert.equal(clear.throttleAxis, 0); assert.equal(clear.strafeX, 0); assert.equal(input.mouseStick.active, false);
+test('WASD always steers like the arrows without changing speed or strafing', async () => {
+    await withDom(({ input, settings, document }) => {
+        for (const style of ['mouse','keyboard','touch','gamepad']) {
+            settings.controls = style;
+            for (const [key, arrow, pitch, yaw] of [
+                ['KeyW','ArrowUp',1,0], ['KeyA','ArrowLeft',0,1],
+                ['KeyS','ArrowDown',-1,0], ['KeyD','ArrowRight',0,-1],
+            ]) {
+                for (const code of [key, arrow]) {
+                    send(document,'keydown',{code});
+                    const sample = input.sample(.01, null);
+                    assert.deepEqual([sample.pitch,sample.yaw,Math.abs(sample.throttleAxis),sample.strafeX], [pitch,yaw,0,0]);
+                    send(document,'keyup',{code});
+                }
+            }
+        }
+        for (const code of ['KeyX','KeyW','ArrowDown','KeyD','KeyZ']) send(document,'keydown',{code});
+        const held = input.sample(.01,null);
+        assert.equal(held.brake,true); assert.equal(held.pitch,0); assert.equal(held.yaw,-1); assert.equal(held.strafeX,-1);
     });
 });
 
-test('trackpad crossings engage near centre and arrow steering releases a displaced stick', async () => {
-    await withDom(({ input, canvas, document, settings }) => {
-        settings.controls = 'flightstick';
-        const move = (clientX: number) => send(canvas, 'pointermove', { pointerType: 'mouse', clientX, clientY: 50 });
-        move(5); move(95);
-        assert.equal(input.mouseStick.active, false);
-        send(canvas, 'pointerleave');
-        move(45);
-        assert.equal(input.mouseStick.active, false);
-        move(55);
-        assert.equal(input.mouseStick.active, true);
-        move(90);
-        assert.equal(input.sample(.01, null).yaw, -1);
-        send(document, 'keydown', { code: 'ArrowLeft' });
-        assert.equal(input.sample(.01, null).yaw, 1);
-        send(document, 'keyup', { code: 'ArrowLeft' });
-        assert.equal(input.sample(.01, null).yaw, 0);
+test('mouse capture turns by distance and settles without dragging back to centre', async () => {
+    await withDom(({ input, canvas, document }) => {
+        assert.equal(parseSettings(null).controls, 'mouse');
+        assert.equal(parseSettings('{"controls":"flightstick"}').controls,'mouse');
+        assert.equal(parseSettings('{"controls":"flightstick"}',false,true).controls,'touch');
+        document.pointerLockElement = canvas;
+        send(document,'pointerlockchange');
+        send(document,'mousemove',{movementX:100,movementY:-30});
+        let x = 0, y = 0;
+        for (let i = 0; i < 30; i++) {
+            const sample = input.sample(1/120,null);
+            x += sample.mouseX; y += sample.mouseY;
+            assert.equal(sample.fire,false);
+        }
+        assert.ok(Math.abs(x-100)<.001 && Math.abs(y+30)<.001);
+        assert.ok(input.sample(.01,null).mouseX<.001);
+        input.release();
+        assert.equal(document.pointerLockElement,null);
     });
 });
 
@@ -124,6 +134,29 @@ test('right mouse EMP works during held cannon fire and releasing left stops fir
         send(canvas, 'mousedown', { button: 1 }); const recovery = input.sample(0.01, null);
         assert.equal(recovery.level, true); assert.equal(recovery.fire, true, 'middle mouse can recover the attitude without releasing cannon fire');
         send(window, 'mouseup', { button: 0 }); assert.equal(input.sample(0.01, null).fire, false);
+    });
+});
+test('quick trigger presses survive one frame and touching the flight view never shoots', async () => {
+    await withDom(({ input, elements, canvas, window, document, settings }) => {
+        const sample = () => input.sample(.01, null).fire;
+        settings.controls = 'touch';
+        send(canvas, 'pointerdown', { pointerId: 1, pointerType: 'touch', button: 0 });
+        assert.equal(sample(), false);
+        const fire = elements.get('touch-fire');
+        send(fire, 'pointerdown', { pointerId: 2 });
+        send(fire, 'pointerup', { pointerId: 2 });
+        send(fire, 'lostpointercapture', { pointerId: 2 });
+        assert.deepEqual([sample(), sample()], [true, false]);
+        settings.controls = 'keyboard';
+        send(canvas, 'pointerdown', { pointerType: 'mouse', button: 0 });
+        send(window, 'pointerup', { pointerType: 'mouse', button: 0 });
+        assert.deepEqual([sample(), sample()], [true, false]);
+        send(document, 'keydown', { code: 'Space' });
+        send(document, 'keyup', { code: 'Space' });
+        assert.deepEqual([sample(), sample()], [true, false]);
+        send(document, 'keydown', { code: 'Space' });
+        input.clear();
+        assert.equal(sample(), false);
     });
 });
 test('pause clears every touch pointer and the stick can be used again', async () => {
@@ -182,7 +215,7 @@ test('a connected controller does not replace mouse or touch control cues, and a
     await withDom(({ input, settings, setPad }) => {
         const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [] };
         setPad(pad);
-        for (const style of ['flightstick', 'mouse', 'touch', 'keyboard', 'gamepad'] as const) {
+        for (const style of ['mouse', 'touch', 'keyboard', 'gamepad'] as const) {
             settings.controls = style;
             assert.equal(parseSettings(JSON.stringify(settings)).controls, style);
             input.pollPadPause();

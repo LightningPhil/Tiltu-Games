@@ -5,7 +5,7 @@ import {document,window,localStorage,requestAnimationFrame,cancelAnimationFrame,
 export function drawPlayer(ctx: CanvasRenderingContext2D, p: any, time: number, reduced = false) {
     ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.tilt*.45);
     const dash = p.dashTimer > 0;
-    if (p.hitGrace > 0 && !dash) ctx.globalAlpha = reduced ? .7 : .55 + .4*Math.sin(p.hitGrace/45);
+    if (p.hitGrace > 0 && !dash) ctx.globalAlpha = reduced ? .75 : .75 + .2*Math.sin(p.hitGrace/45);
     if (p.tempShield > 0) { ctx.strokeStyle='#eafaff'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,0,27,0,Math.PI*2); ctx.stroke(); }
     if (p.regenShield > 1) { ctx.strokeStyle=`rgba(104,180,255,${.2+.45*p.regenShield/p.maxRegenShield})`; ctx.lineWidth=1.5; ctx.beginPath(); ctx.ellipse(0,1,23,28,0,0,Math.PI*2); ctx.stroke(); }
     ctx.shadowBlur=dash?22:10; ctx.shadowColor=p.color||'#48e6ff'; ctx.fillStyle='#0a1e2b'; ctx.strokeStyle='#b9efff'; ctx.lineWidth=1.7;
@@ -35,8 +35,13 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: any, time: number, 
         ctx.globalAlpha*=.5;ctx.beginPath();ctx.arc(0,0,8,turret.axis-Math.PI/2,turret.axis+Math.PI/2);ctx.stroke();ctx.globalAlpha*=2;
         ctx.beginPath();ctx.arc(0,0,5.5,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.rotate(turret.angle);ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(12,0);ctx.stroke();ctx.restore();
     }
-    const flame=(dash?35:12)+(reduced?0:Math.sin(time*.04)*3);
-    ctx.fillStyle=dash?'#b9efff':'#ffae62';ctx.shadowColor=dash?'#48e6ff':'#ff9860';ctx.beginPath();ctx.moveTo(-5,17);ctx.lineTo(0,17+flame);ctx.lineTo(5,17);ctx.fill();
+    const flame=(dash?35:15)+(reduced?0:Math.sin(time*.04)*3);
+    ctx.shadowColor=dash?'#48e6ff':'#ff9860';
+    ctx.fillStyle=dash?'#36ceff':'#ff8646';
+    ctx.beginPath();ctx.moveTo(-6,17);ctx.lineTo(0,17+flame);ctx.lineTo(6,17);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle=dash?'#e4ffff':'#fff6bd';
+    ctx.beginPath();ctx.moveTo(-3,17);ctx.lineTo(0,17+flame*.68);ctx.lineTo(3,17);ctx.fill();
+    ctx.fillStyle='white';ctx.fillRect(-4,16,8,1.5);
     ctx.restore();
 }
 

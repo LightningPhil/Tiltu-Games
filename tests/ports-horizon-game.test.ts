@@ -124,9 +124,11 @@ test('malformed preferences, inherited object keys, and corrupt scores cannot br
     assert.equal(settings.stabilized, false); assert.equal(settings.sound, true); assert.equal(settings.pilot, 'X1');
     assert.equal(parseSettings(null, true).reducedMotion, true);
     assert.equal(parseSettings('{"reducedMotion":false}', true).reducedMotion, false, 'an explicit preference overrides the system default');
-    assert.equal(parseSettings(null, false, true).autoFire, true, 'touch starts with a two-thumb cannon option');
-    assert.equal(parseSettings('{"autoFire":false}', false, true).autoFire, false, 'a saved firing preference overrides the touch default');
-    assert.equal(parseSettings('{"autoFire":"yes"}').autoFire, false);
+    assert.ok(!('autoFire' in parseSettings(null, false, true)));
+    const legacy = parseSettings('{"autoFire":true,"aimAssist":false,"controls":"touch"}');
+    assert.ok(!('autoFire' in legacy));
+    assert.equal(legacy.aimAssist, false);
+    assert.equal(legacy.controls, 'touch');
     for (const raw of [null, 'null', '{}', '[', '[null,1,"bad"]']) assert.deepEqual(parseScores(raw), []);
     const scores = parseScores('[{"name":"<img>","score":10,"rank":"S"},{"name":"ACE","score":-1},{"name":"TOP","score":200.8}]');
     assert.equal(scores.length, 2); assert.equal(scores[0].score, 200); assert.equal(scores[1].name, 'IMG');

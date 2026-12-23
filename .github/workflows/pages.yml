@@ -27,25 +27,47 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Save compiled site
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-site
+          path: dist_single/
+          if-no-files-found: error
+          retention-days: 7
+
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-site
+          path: dist_single
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: npm run test:browser -- --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Save browser failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-diagnostics
+          name: browser-diagnostics-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
-      - name: Upload static site
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist_single
 
   deploy:
     if: github.event_name != 'pull_request'
-    needs: build
+    needs: browser
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -55,6 +77,13 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-site
+          path: dist_single
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist_single
       - uses: actions/configure-pages@v5
       - name: Deploy
         id: deployment

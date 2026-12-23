@@ -1,21 +1,29 @@
-import {test, expect} from '@playwright/test';
+import {test, expect as baseExpect, type Page} from '@playwright/test';
+
+// GitHub's software renderer can take several seconds to present a single
+// cinematic frame. Exercise the same flight controls and HUD without bloom.
+const expect = baseExpect.configure({timeout: 15_000});
+async function openFlightDeck(page:Page, width:number, height:number) {
+  await page.setViewportSize({width,height});
+  await page.goto('./?game=horizon');
+  await page.getByRole('tab',{name:'Look',exact:true}).click();
+  await page.locator('#quality').selectOption('performance');
+}
 
 test('Horizon leaves room for flight and mouse steering on laptops', async ({page}) => {
-  await page.setViewportSize({width:1366,height:680});
-  await page.goto('./?game=horizon');
+  await openFlightDeck(page,1366,680);
   await page.locator('#start').click();
   const canvas = page.locator('#flight-view');
   await expect(page.locator('#touch-controls')).toBeHidden();
   for (const [width,height] of [[1366,680],[1024,600]]) {
     await page.setViewportSize({width,height});
-    await expect.poll(async () => (await canvas.boundingBox())!.height).toBeGreaterThan(height - 100);
-    const box = async (selector:string) => (await page.locator(selector).boundingBox())!;
-    const score = await box('#hud-score'), compass = await box('.compass-panel');
+    await expect.poll(() => canvas.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(height - 100);
+    const [score,compass,shield,mission,systems] = await page.evaluate(() =>
+      ['#hud-score','.compass-panel','#shield-box','.mission-readout','.systems-panel']
+        .map(selector => document.querySelector(selector)!.getBoundingClientRect().toJSON()));
     expect(score.x + score.width).toBeLessThan(compass.x);
-    expect(compass.x + compass.width).toBeLessThan((await box('#shield-box')).x);
-    const mission = await box('.mission-readout');
-    expect(mission.y + mission.height).toBeLessThan((await box('.systems-panel')).y);
-    const view = await box('#flight-view');
+    expect(compass.x + compass.width).toBeLessThan(shield.x);
+    expect(mission.y + mission.height).toBeLessThan(systems.y);
     await expect(page.locator('#mouse-flight-cue, #mouse-flight-tether')).toHaveCount(0);
   }
   await page.keyboard.press('p');
@@ -23,8 +31,7 @@ test('Horizon leaves room for flight and mouse steering on laptops', async ({pag
 });
 
 test('Horizon banks sideways without pitching or turning and levels on release', async ({page}) => {
-  await page.setViewportSize({width:1280,height:720});
-  await page.goto('./?game=horizon');
+  await openFlightDeck(page,1280,720);
   await page.getByRole('tab',{name:'Controls',exact:true}).click();
   await page.locator('#controls').selectOption('keyboard');
   await expect(page.locator('#control-summary')).toContainText('Strafe left / right');
@@ -52,8 +59,7 @@ test('Horizon banks sideways without pitching or turning and levels on release',
 });
 
 test('Horizon captures the mouse, takes arrow input, and releases the pointer for the controls guide', async ({page}) => {
-  await page.setViewportSize({width:1280,height:720});
-  await page.goto('./?game=horizon');
+  await openFlightDeck(page,1280,720);
   await page.getByRole('tab',{name:'Controls',exact:true}).click();
   await expect(page.locator('#controls')).toHaveValue('mouse');
   await expect(page.locator('#control-summary')).toContainText('Yaw left / right');

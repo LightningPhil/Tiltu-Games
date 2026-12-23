@@ -62,7 +62,9 @@ Build first. To check the deployed site instead, set `PLAYWRIGHT_BASE_URL=https:
 
 ## GitHub Pages
 
-The [Pages workflow](.github/workflows/pages.yml) runs on pushes to `main` and can also be started manually. It installs locked dependencies, runs the regression tests, builds and checks the static output in Chromium, then uploads only `dist_single/` and deploys it using GitHub's Pages actions. Pull requests run the same checks without deployment.
+The [Pages workflow](.github/workflows/pages.yml) runs on pushes to `main` and can also be started manually. It runs the regression tests, builds `dist_single/` once and shares that build across eight parallel Chromium test jobs. Pages publishes the same files once every job passes. Pull requests run the same checks without deployment.
+
+Commit the source files and leave `dist_single/` out of Git. If the site still shows an older version, check the [latest workflow run](https://github.com/LightningPhil/Tiltu-Games/actions/workflows/pages.yml). A pending or failed check leaves the previous release online.
 
 In repository **Settings → Pages**, the source is **GitHub Actions**. The public address is **https://lightningphil.github.io/Tiltu-Games/**. Future pushes to `main` publish automatically after checks pass.
 
